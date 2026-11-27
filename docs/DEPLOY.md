@@ -16,8 +16,10 @@ For Fern. Samantha never needs this — see [EDITING.md](EDITING.md).
 | Worker | ❌ never deployed |
 | Domain | ❌ still at Squarespace |
 
-`npm run preflight` passes. Remaining warnings are launch-blockers, not
-deploy-blockers — a staging deploy is fine today.
+`npm run preflight` passes. **A deploy today would not be reachable**: no
+domain is on Cloudflare and `workers_dev` is off, so the Worker would have no
+URL. Moving the domain's nameservers to Cloudflare comes first — it does not
+require moving the site or the registrar. See REVIEW.md §7.
 
 ---
 
@@ -81,8 +83,10 @@ npm run deploy:staging    # un-indexable staging build
 npm run deploy            # production
 ```
 
-Everything except checkout, emails and the CMS login works immediately — the
-storefront, images from R2, and all redirects.
+> ⚠️ **Both commands currently publish to the same Worker.** Once the site is
+> live, `deploy:staging` would replace it with a build that tells Google not to
+> index anything. Do not use `deploy:staging` after launch until staging has its
+> own Worker (`[env.staging]` in `wrangler.toml`). Tracked as REVIEW P1-3.
 
 ---
 
@@ -99,6 +103,9 @@ None are in the repo. Set each with `wrangler secret put <NAME>`.
 | `KEYSTATIC_SECRET` | CMS session signing | `openssl rand -hex 32` |
 | `KEYSTATIC_GITHUB_CLIENT_ID` | CMS login | GitHub App |
 | `KEYSTATIC_GITHUB_CLIENT_SECRET` | CMS login | GitHub App |
+
+One more is needed **at build time**, not as a Worker secret:
+`PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` — the GitHub App's slug.
 
 ---
 

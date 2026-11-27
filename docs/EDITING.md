@@ -3,6 +3,10 @@
 A guide for Samantha. No code, no jargon. If something here doesn't match what
 you see on screen, ask Fern — the site changed, not you.
 
+> **Not ready to hand over yet.** Three things this guide needs are still being
+> built: adding photos, editing the About/FAQ/Customs pages, and changes going
+> live on their own after you save. Each is marked below. Everything else works.
+
 ---
 
 ## Where to go
@@ -26,6 +30,8 @@ You'll see three sections in the sidebar:
 When you hit Save, the website rebuilds itself in the background. Refresh the
 live site after a minute or two and your change will be there. If it still
 isn't after five minutes, something went wrong — tell Fern.
+
+*(The automatic rebuild is not set up yet. Until it is, Fern publishes changes.)*
 
 Everything else should feel familiar.
 
@@ -51,10 +57,10 @@ Everything else should feel familiar.
    - Leave **Sale price** empty unless it's actually on sale.
    - **Stock**: type `unlimited` if you can remake it, or a number if there's
      genuinely only one.
-6. Add your **Photos**. For each one, write **Alt text** — describe the ring to
-   someone who can't see it. "Chunky silver band with a green boulder opal,
-   bezel set." This is how Google Images finds your work, so it's worth the
-   thirty seconds.
+6. **Photos — not built yet.** For now Fern adds the photos; you can already
+   edit each photo's **Alt text**. Describe the ring to someone who can't see
+   it: "Chunky silver band with a green boulder opal, bezel set." This is how
+   Google Images finds your work, so it's worth the thirty seconds.
 7. Write the **Description** the way you always have.
 8. Save.
 
@@ -112,7 +118,8 @@ early.
 
 ## Editing About, Customs, and the FAQs
 
-**Pages** in the sidebar. Click, edit the text, Save.
+**Not built yet.** Those pages can't be edited here for now — send Fern the
+change.
 
 ---
 
@@ -128,6 +135,9 @@ again — the sold one still has that address. Add a number: `opal shark sz 10 2
 Orders don't live on the website. They're in **Stripe**.
 
 - You get an email for every order, with the ring and **the size**.
+- A one-off ring that sells is blocked from being bought twice straight away,
+  but its page keeps saying "Add to cart" until you set its Stock to `0`. Do
+  that when the order email arrives.
 - Install the **Stripe app** on your phone for a notification the moment
   something sells.
 - Refunds are in the Stripe dashboard.

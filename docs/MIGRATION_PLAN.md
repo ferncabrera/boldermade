@@ -6,6 +6,14 @@
 **Status:** Phases 2–3 built; see §17 for what is live in the repo.
 **Last updated:** 2026-09-13 (implementation started)
 
+> **Read [REVIEW.md](REVIEW.md) first.** A November 2026 review found parts of
+> this plan wrong or unbuilt. Where they disagree, the review is correct. In
+> particular: §13.1 overstates the domain risk and gets the ordering wrong
+> (move DNS first; the registrar transfer is optional); §7.2's per-country
+> shipping does not work on hosted Checkout; §7.4 understates the oversell
+> window; §17 lists as done several things that are not (photo upload, page
+> editing, publishing). §12's checkboxes were never kept current.
+
 ---
 
 ## 1. Executive summary

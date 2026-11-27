@@ -25,7 +25,12 @@ That's it. No Cloudflare account, no Stripe key, no GitHub App.
 
 **Keystatic runs in local mode in dev** (`storage.kind === 'local'`), so you can
 add rings, edit copy and change shipping rates with no GitHub App and no auth.
-Changes land in `content/` as normal file edits you can diff and commit.
+Changes land in `content/` as normal file edits you can diff and commit, and
+show on the page at the next request.
+
+One exception: **shipping rates and checkout prices** come from
+`src/generated/*.json`, which the dev server does not regenerate. After changing
+those in the CMS, run `npm run build:catalog`.
 
 ### Images missing?
 
@@ -75,10 +80,19 @@ stripe listen --forward-to localhost:8787/api/webhook
 | `npm run import:products` | Re-import from the Squarespace CSV (preserves your alt text) |
 | `npm run audit:alt` | List images still on placeholder alt text |
 | `npm run build:catalog` | Regenerate `src/generated/*.json` (runs automatically before build) |
+| `node --experimental-strip-types scripts/verify-redirects.ts http://localhost:8787` | Every legacy URL is a single 301 to a 200 |
 
 ---
 
-## Two things that will bite you
+For a guided check of everything, see [VALIDATION.md](VALIDATION.md).
+
+## Three things that will bite you
+
+**URL shape is set in two places.** `trailingSlash: 'never'` in
+`astro.config.mjs` and `html_handling = "drop-trailing-slash"` in
+`wrangler.toml` must agree. Remove the second and every canonical URL answers
+with a 307 — invisibly in `npm run dev`, which is why `dev:worker` exists.
+
 
 **The catalog is frozen at build time.** `src/generated/catalog.json` is what the
 checkout Worker reads — it cannot read `content/` at runtime, because a Worker

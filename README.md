@@ -6,8 +6,11 @@ rendered Astro site on Cloudflare, with Stripe Checkout and a git-backed CMS.
 
 ## Status
 
-**Planning.** No implementation has begun.
+**Storefront built; owner-facing half unfinished; never deployed.** Not ready
+for cutover — see the review.
 
+- 🔍 **[docs/REVIEW.md](docs/REVIEW.md)** — November 2026 adversarial review: what works, what does not, what is missing, decisions needed
+- ✅ **[docs/VALIDATION.md](docs/VALIDATION.md)** — check the site yourself in 30 minutes
 - 🛠 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — run it locally in three commands
 - 🚀 **[docs/DEPLOY.md](docs/DEPLOY.md)** — secrets, Stripe/Resend setup, keeping staging private
 - ✍️ **[docs/EDITING.md](docs/EDITING.md)** — Samantha's guide, no jargon
@@ -34,16 +37,14 @@ npm run dev            # http://localhost:4321  (CMS at /keystatic)
 | `html/`, `css/` | Squarespace captures used for the audit (reference only) |
 | `data/` | Squarespace CSV export and derived manifests |
 
-## Before any code is written
+## What blocks launch
 
-Phase 0 of the plan must be closed out first. In particular:
+From [docs/REVIEW.md](docs/REVIEW.md):
 
-1. **Get the shipping zones and rates** — the last thing blocking checkout work.
-2. **Set up Google Search Console** on the current Squarespace site — there is no
-   SEO baseline today, and every week it runs before cutover is a week of data.
-3. **Sort out the domain** — `boldermade.ca` is registered at Squarespace and must
-   be transferred out *before* that subscription is cancelled.
+1. Samantha cannot upload photos in the CMS.
+2. Nothing publishes a CMS save, and this code is not on `main`.
+3. About, FAQ, Customs and policy copy is not editable in the CMS.
+4. Checkout does not tie the shipping rate to the destination.
+5. Stripe, Resend, the Keystatic GitHub App and DNS on Cloudflare do not exist yet.
 
-Separately, and not part of the migration: the `leap ring` listing has a dormant
-sale price of **$2.30** against a $280 list price. If anyone toggles "On Sale" on
-that product it sells for $2.30. Worth fixing in Squarespace today.
+Do not cut over during the holiday season.

@@ -96,8 +96,14 @@ function firstSentences(html: string, max = 155): string {
 
 let cache: Product[] | null = null;
 
+/* During a build the content cannot change, so read it once. In `astro dev` it
+   changes whenever someone saves in Keystatic, and a process-lifetime cache
+   meant an edit never reached the page until the server was restarted — which
+   reads, to the person editing, as a CMS that does not work. */
+const cacheable = !import.meta.env?.DEV;
+
 export async function getAllProducts(): Promise<Product[]> {
-  if (cache) return cache;
+  if (cache && cacheable) return cache;
 
   const entries = await reader.collections.products.all();
 
