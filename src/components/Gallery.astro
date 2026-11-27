@@ -12,9 +12,9 @@ const [first, ...rest] = images;
     {first && (
       <img
         data-gallery-main
-        src={imgUrl(first.key, { width: 1280 })}
+        src={imgUrl(first.key, 1280)}
         srcset={srcSet(first.key, HERO_WIDTHS)}
-        sizes="(max-width: 60rem) 100vw, 55vw"
+        sizes="(min-width: 56rem) min(55vw, 640px), 100vw"
         alt={first.alt}
         width="1280"
         height="1600"
@@ -32,12 +32,12 @@ const [first, ...rest] = images;
             type="button"
             class:list={['gallery__thumb', i === 0 && 'is-active']}
             data-thumb
-            data-src={imgUrl(img.key, { width: 1280 })}
+            data-src={imgUrl(img.key, 1280)}
             data-srcset={srcSet(img.key, HERO_WIDTHS)}
             data-alt={img.alt}
             aria-label={`View photo ${i + 1}`}
           >
-            <img src={imgUrl(img.key, { width: 200 })} alt="" width="100" height="125" loading="lazy" decoding="async" />
+            <img src={imgUrl(img.key, 200)} alt="" width="100" height="125" loading="lazy" decoding="async" />
           </button>
         </li>
       ))}

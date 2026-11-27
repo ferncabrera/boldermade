@@ -17,7 +17,7 @@
   --c-ink-100: hsl(30 6% 92%);   /* sunken / image bed     */
   --c-ink-200: hsl(30 5% 85%);   /* hairline borders       */
   --c-ink-300: hsl(30 4% 72%);   /* disabled text          */
-  --c-ink-500: hsl(30 3% 46%);   /* secondary text         */
+  --c-ink-500: hsl(30 3% 40%);   /* secondary text — 4.5:1+ on every surface below */
   --c-ink-700: hsl(30 4% 26%);   /* body text              */
   --c-ink-900: hsl(30 6% 11%);   /* headings, buttons      */
   --c-ink-max: hsl(30 8% 4%);
@@ -37,14 +37,16 @@
   --c-action-bg-hover: var(--c-ink-max);
 
   /* Status. Kept desaturated so nothing competes with the photography. */
-  --c-sold:      hsl(30 4% 46%);
+  --c-sold:      hsl(30 4% 40%);
   --c-sale:      hsl(8 52% 42%);
   --c-focus:     hsl(205 90% 38%);
 
   /* ---- type -------------------------------------------------------------- */
-  /* Alata + Raleway are the brand's existing faces; both are on Google Fonts. */
+  /* Alata + Raleway are the brand's existing faces. Self-hosted via Fontsource
+     (imported in global.css): no third-party request, no render-blocking
+     stylesheet, and no visitor IPs sent to Google. */
   --font-display: 'Alata', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-body: 'Raleway', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Raleway Variable', 'Raleway', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
 
   /* Fluid scale, 1.200 minor third at the small end opening to 1.250. */
@@ -71,7 +73,7 @@
   --s-9: 6rem;     --s-10: 8rem;
 
   /* Section rhythm scales with viewport so mobile isn't cavernous. */
-  --s-section: clamp(3rem, 2rem + 5vw, 7rem);
+  --s-section: clamp(2.5rem, 1.75rem + 3.5vw, 5rem);
   --s-gutter:  clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
 
   /* ---- shape ------------------------------------------------------------- */
@@ -86,6 +88,7 @@
 
   /* ---- layout ------------------------------------------------------------ */
   --w-prose: 68ch;
+  --w-form: 34rem;
   --w-content: 1200px;
   --w-wide: 1600px;
 

@@ -1,29 +1,27 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import PageLayout from '../layouts/PageLayout.astro';
 ---
-<BaseLayout
+
+<PageLayout
   title="Contact"
+  heading="reach me?"
   description="Get in touch with bolder about a custom ring, an order, or anything else. Handmade statement rings from Toronto, Canada."
   path="/contact"
 >
-  <div class="container section">
-    <div class="page">
-      <h1>Reach me</h1>
-      <p class="lede">
-        Questions about a piece, an order, or something you’re imagining? I read everything.
-      </p>
-      <ul class="ways">
-        <li><strong>Custom rings</strong> — start with the <a href="/custom-work">custom request form</a>, it asks the right questions.</li>
-        <li><strong>Email</strong> — <a href="mailto:boldermade@gmail.com">boldermade@gmail.com</a></li>
-        <li><strong>Instagram</strong> — <a href="https://www.instagram.com/boldermade/" rel="noopener" target="_blank">@boldermade</a>, usually the fastest.</li>
-      </ul>
+  <Fragment slot="lede">questions about anything else? don’t hesitate.</Fragment>
+
+  <dl class="meta-list">
+    <div><dt>Custom pieces</dt><dd><a href="/custom-work">Custom request form</a></dd></div>
+    <div><dt>Email</dt><dd><a href="mailto:boldermade@gmail.com">boldermade@gmail.com</a></dd></div>
+    <div>
+      <dt>Instagram</dt>
+      <dd><a href="https://www.instagram.com/boldermade" rel="noopener" target="_blank">@boldermade</a></dd>
     </div>
-  </div>
-</BaseLayout>
+  </dl>
+</PageLayout>
+
 <style>
-  .page { max-width: var(--w-prose); }
-  .page h1 { margin-bottom: var(--s-4); }
-  .ways { list-style: none; padding: 0; margin-top: var(--s-6); }
-  .ways li { border-top: 1px solid var(--c-border); padding-block: var(--s-4); }
-  .ways a { text-decoration: underline; }
+  .meta-list { font-size: var(--t-base); }
+  .meta-list > div:last-child { border-bottom: 1px solid var(--c-border); }
+  .meta-list a { text-decoration: underline; }
 </style>

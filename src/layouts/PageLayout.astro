@@ -1,0 +1,46 @@
+---
+/**
+ * Shell for text-led pages: an optional eyebrow, the h1, an optional lede, then
+ * the page body in a readable column.
+ *
+ * Every content page previously re-declared the same `.page` wrapper and
+ * heading spacing in its own <style> block. They share this instead, so the
+ * rhythm of all of them is set in one place.
+ */
+import BaseLayout from './BaseLayout.astro';
+import type { SeoInput } from '../lib/seo.ts';
+
+interface Props extends SeoInput {
+  /** Visible h1. Defaults to the SEO title. */
+  heading?: string;
+  eyebrow?: string;
+  jsonLd?: unknown[];
+  /** `prose` (default) for reading; `wide` when the body lays out its own columns. */
+  width?: 'prose' | 'wide';
+}
+
+const { heading, eyebrow, width = 'prose', jsonLd, ...seo } = Astro.props;
+---
+
+<BaseLayout {...seo} jsonLd={jsonLd}>
+  <div class="container section">
+    <article class:list={['page', `page--${width}`]}>
+      <header class="page__head">
+        {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+        <h1>{heading ?? seo.title}</h1>
+        {Astro.slots.has('lede') && <div class="lede page__lede"><slot name="lede" /></div>}
+      </header>
+      <div class="page__body">
+        <slot />
+      </div>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .page--prose { max-width: var(--w-prose); }
+
+  .page__head { max-width: var(--w-prose); display: grid; gap: var(--s-3); }
+  .page__lede { margin-top: var(--s-1); }
+  .page__body { margin-top: var(--s-6); }
+</style>

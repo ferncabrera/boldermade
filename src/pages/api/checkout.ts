@@ -55,6 +55,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   const bySlug = new Map((catalog as CatalogEntry[]).map((c) => [c.slug, c]));
 
   const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+  let hasFiniteStock = false;
   const metadata: Record<string, string> = {};
 
   for (const [i, raw] of items.entries()) {
@@ -85,6 +86,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     // Finite-stock guard. Best-effort by design (MIGRATION_PLAN §7.4): KV is
     // eventually consistent, and only one live product currently has finite stock.
     if (variant.stock !== null) {
+      hasFiniteStock = true;
       if (variant.stock < qty) {
         return json({ error: `${product.title} is no longer available.` }, 409);
       }
@@ -123,6 +125,10 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
       shipping_options: getShippingOptions(),
       phone_number_collection: { enabled: false },
       metadata,
+      // The sold-out flag is only written when a payment completes, so a
+      // one-off ring stays buyable by others for as long as an unpaid session
+      // lives — 24h by default. Stripe's minimum is 30 minutes; use it.
+      ...(hasFiniteStock ? { expires_at: Math.floor(Date.now() / 1000) + 31 * 60 } : {}),
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/shop`,
     });

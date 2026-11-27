@@ -1,19 +1,15 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import PageLayout from '../layouts/PageLayout.astro';
 ---
-<BaseLayout title="Cart" description="Your bolder cart." path="/cart" noindex>
-  <div class="container section">
-    <div class="page">
-      <h1>Your cart</h1>
-      <p>Your cart opens in a panel on every page.</p>
-      <button type="button" class="btn btn--primary btn--lg" data-cart-open>Open cart</button>
-      <p class="alt"><a href="/shop">Continue shopping</a></p>
-    </div>
-  </div>
-</BaseLayout>
+
+<PageLayout title="Cart" heading="Your cart" description="Your bolder cart." path="/cart" noindex>
+  <p>Your cart opens in a panel from any page.</p>
+  <p class="actions">
+    <button type="button" class="btn btn--primary btn--lg" data-cart-open>Open cart</button>
+    <a class="btn btn--outline btn--lg" href="/shop">Continue shopping</a>
+  </p>
+</PageLayout>
+
 <style>
-  .page { max-width: var(--w-prose); }
-  .page h1 { margin-bottom: var(--s-4); }
-  .alt { margin-top: var(--s-5); }
-  .alt a { text-decoration: underline; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-5); }
 </style>

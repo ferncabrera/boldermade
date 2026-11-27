@@ -12,6 +12,10 @@ workers_dev = false
 [assets]
 directory = "dist"
 binding = "ASSETS"
+# Serve /shop/index.html at /shop (not /shop/). The default,
+# "auto-trailing-slash", 307s every canonical URL to a slashed variant and
+# turns each legacy 301 into a two-hop chain. Verified with `wrangler dev`.
+html_handling = "drop-trailing-slash"
 
 # Product photography. Originals live here; /img/* resizes on demand.
 [[r2_buckets]]

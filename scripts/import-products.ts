@@ -204,7 +204,9 @@ function main() {
         }),
         description: htmlToMarkdown(r['Description'] ?? ''),
         legacySlugs: legacy ? [legacy] : [],
-        leadTime: /made to order/i.test(title) ? '3–4 weeks' : '',
+        // Left blank on purpose. An earlier version wrote "3–4 weeks" here, a
+        // figure nobody supplied — her site only states 4–6 weeks for customs.
+        leadTime: '',
       };
 
       // Sizing is inferred from the title and option columns, then corrected by

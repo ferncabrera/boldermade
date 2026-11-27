@@ -26,7 +26,8 @@ export interface SeoTags {
   title: string;
   description: string;
   canonical: string;
-  image: string;
+  /** Absent rather than pointing at a file that does not exist. */
+  image: string | undefined;
   imageAlt: string;
   type: string;
   noindex: boolean;
@@ -37,15 +38,15 @@ export function canonical(path: string): string {
   return p === '/' ? `${SITE_URL}/` : `${SITE_URL}${p.replace(/\/$/, '')}`;
 }
 
-export function buildSeo(input: SeoInput): SeoTags {
+export function buildSeo(input: SeoInput, fallbackImage?: { url: string; alt: string }): SeoTags {
   const title =
     input.path === '/' ? `${SITE_NAME} — ${BRAND_TAGLINE}` : `${input.title} — ${SITE_NAME}`;
   return {
     title,
     description: input.description,
     canonical: canonical(input.path),
-    image: input.image ?? `${SITE_URL}/og-default.jpg`,
-    imageAlt: input.imageAlt ?? `${SITE_NAME} — ${BRAND_TAGLINE}`,
+    image: input.image ?? fallbackImage?.url,
+    imageAlt: input.imageAlt ?? fallbackImage?.alt ?? `${SITE_NAME} — ${BRAND_TAGLINE}`,
     type: input.type ?? 'website',
     noindex: input.noindex ?? false,
   };

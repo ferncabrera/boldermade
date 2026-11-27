@@ -13,6 +13,12 @@ export default defineConfig({
   // Static by default. Only /keystatic/* and /api/* opt out via `prerender = false`,
   // so the storefront ships as plain prerendered HTML with no framework runtime.
   output: 'static',
+  // Squarespace served /shop, /about, /custom-work with no trailing slash, and
+  // those are the URLs Google has indexed. Keep that shape exactly: canonicals,
+  // sitemap entries and internal links all agree on it. The serving layer is
+  // told the same thing via `html_handling` in wrangler.toml — without that,
+  // Workers Static Assets answers every canonical URL with a 307.
+  trailingSlash: 'never',
   adapter: cloudflare({ imageService: 'passthrough' }),
   integrations: [
     redirectsIntegration(),

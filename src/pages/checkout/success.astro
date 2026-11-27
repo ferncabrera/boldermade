@@ -1,30 +1,24 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageLayout from '../../layouts/PageLayout.astro';
 ---
-<BaseLayout
+
+<PageLayout
   title="Thank you"
+  eyebrow="order confirmed"
   description="Your bolder order is confirmed."
   path="/checkout/success"
   noindex
 >
-  <div class="container section">
-    <div class="page">
-      <p class="eyebrow">order confirmed</p>
-      <h1>Thank you</h1>
-      <p class="lede">
-        Your order is in and Stripe has emailed your receipt. I’ll be in touch when your ring ships —
-        made-to-order pieces usually take 3–4 weeks.
-      </p>
-      <a class="btn btn--outline btn--lg" href="/shop">Back to the shop</a>
-    </div>
-  </div>
-</BaseLayout>
+  <Fragment slot="lede">Your order is in. A receipt is on its way to your inbox.</Fragment>
+  <p>I’ll email you when your ring ships.</p>
+  <p class="actions"><a class="btn btn--outline btn--lg" href="/shop">Back to the shop</a></p>
+</PageLayout>
+
 <script>
   import { clearCart } from '../../lib/cart.ts';
   clearCart();
 </script>
+
 <style>
-  .page { max-width: var(--w-prose); }
-  .page h1 { margin-block: var(--s-2) var(--s-4); }
-  .page .btn { margin-top: var(--s-5); }
+  .actions { margin-top: var(--s-5); }
 </style>

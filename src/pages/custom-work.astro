@@ -1,155 +1,184 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import PageLayout from '../layouts/PageLayout.astro';
 import { breadcrumbLd } from '../lib/seo.ts';
 
 const jsonLd = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Customs', path: '/custom-work' }])];
+
+/* Field set, labels and helper text follow Samantha's Squarespace form exactly
+   (see html/customs-page.html). The one thing not carried over yet is the
+   inspiration-image upload — tracked in docs/REVIEW.md. */
+const metals = ['925 Sterling Silver', 'Gold', 'Gold plated', 'Silver plated'];
+const sources = ['Google Search', 'Instagram', 'TikTok', 'Someone wearing bolder', 'Other'];
 ---
 
-<BaseLayout
+<PageLayout
   title="Customs"
-  description="Commission a one-of-a-kind ring. Tell me what you have in mind — metal, stone, size and design — and I'll come back with an approximate quote. Handmade in Toronto."
+  heading="psst…your dream custom awaits"
+  description="Request a custom bolder piece. Tell me the size, metal and style you have in mind and I'll reply with an approximate quote. Customs take 4–6 weeks from deposit to delivery."
   path="/custom-work"
   jsonLd={jsonLd}
+  width="wide"
 >
-  <div class="container section">
-    <div class="page">
-      <p class="eyebrow">commissions</p>
-      <h1>psst…your dream custom awaits</h1>
+  <Fragment slot="lede">*customs take 4-6 weeks from deposit to delivery</Fragment>
 
-      <p class="lede">
-        Tell me what you’re imagining and I’ll come back with an approximate quote. I don’t accept
-        every request, but I’m always open to discussing and revising concepts.
-      </p>
+  <div class="customs">
+    <aside class="customs__notes">
+      <!-- Samantha's own FAQ answers, verbatim. -->
+      <dl>
+        <dt>Do you do custom work?</dt>
+        <dd>
+          Yes! I do not accept all requests, although I am always open to discussing and revising
+          concepts.
+        </dd>
+        <dt>How much is a custom ring?</dt>
+        <dd>
+          There are many factors that influence the cost of a custom ring. Material used, ring size
+          and the design. I will provide you with an approximate quote when you submit a custom
+          request form. Price is also dependant on the current market price of the metal being used.
+        </dd>
+        <dt>Do you only use silver?</dt>
+        <dd>
+          Nope! Every ring that I design is taken to a professional casting studio that works in a
+          variety of metals. Solid gold or gold plated are also options.
+        </dd>
+      </dl>
+    </aside>
 
-      <div class="notes">
-        <h2>Before you send</h2>
-        <ul>
-          <li>Cost depends on the metal, the ring size and the design.</li>
-          <li>Pricing also moves with the current market price of the metal.</li>
-          <li>Solid gold and gold plating are both options alongside silver.</li>
-          <li>I don’t offer repairs or rework of existing pieces.</li>
-        </ul>
+    <form class="form" data-custom-form novalidate>
+      <div class="form__row-2">
+        <div class="field">
+          <label class="field__label" for="firstName">First name <span class="field__hint">(required)</span></label>
+          <input class="input" id="firstName" name="firstName" type="text" autocomplete="given-name" required />
+        </div>
+        <div class="field">
+          <label class="field__label" for="lastName">Last name</label>
+          <input class="input" id="lastName" name="lastName" type="text" autocomplete="family-name" />
+        </div>
       </div>
 
-      <form class="form" data-custom-form novalidate>
-        <div class="form__row">
-          <label for="name">Your name</label>
-          <input id="name" name="name" type="text" autocomplete="name" required />
-        </div>
+      <div class="field">
+        <label class="field__label" for="email">Email <span class="field__hint">(required)</span></label>
+        <input class="input" id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-help" />
+        <p class="field__help" id="email-help">How I will reach out regarding your order request.</p>
+      </div>
 
-        <div class="form__row">
-          <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="email" required />
-        </div>
+      <div class="field">
+        <label class="field__label" for="size">Ring size <span class="field__hint">(required)</span></label>
+        <input class="input" id="size" name="size" type="text" required aria-describedby="size-help" />
+        <p class="field__help" id="size-help">If pendant, ‘NA’. <a href="/sizing">How to measure</a></p>
+      </div>
 
-        <div class="form__row">
-          <label for="size">Ring size <span class="form__opt">(if you know it)</span></label>
-          <input id="size" name="size" type="text" />
-        </div>
+      <fieldset class="choices" data-required-group aria-describedby="metal-help">
+        <legend class="field__label">Silver or gold? <span class="field__hint">(required)</span></legend>
+        {metals.map((metal) => (
+          <label class="choice"><input type="checkbox" name="metals" value={metal} />{metal}</label>
+        ))}
+        <p class="field__help" id="metal-help">
+          Please note that all rings are cast in solid metals unless requested otherwise.
+        </p>
+      </fieldset>
 
-        <div class="form__row">
-          <label for="metal">Preferred metal <span class="form__opt">(optional)</span></label>
-          <select id="metal" name="metal">
-            <option value="">No preference</option>
-            <option>Sterling silver</option>
-            <option>Gold plated</option>
-            <option>Solid gold</option>
-          </select>
-        </div>
+      <div class="field">
+        <label class="field__label" for="idea">What are you looking for? <span class="field__hint">(required)</span></label>
+        <textarea class="textarea" id="idea" name="idea" rows="5" required aria-describedby="idea-help"
+          placeholder="Chunky, asymmetrical, textured, large stone, etc"></textarea>
+        <p class="field__help" id="idea-help">
+          I am always happy to freestyle, but let me know if you have a style in mind. Inspiration
+          images or drawings can be emailed to
+          <a href="mailto:boldermade@gmail.com">boldermade@gmail.com</a> once you’ve sent this.
+        </p>
+      </div>
 
-        <div class="form__row">
-          <label for="idea">What are you imagining?</label>
-          <textarea id="idea" name="idea" rows="6" required
-            placeholder="Shape, stones, references, anything you've seen that you love…"></textarea>
-        </div>
+      <div class="field">
+        <label class="field__label" for="heard">How did you hear about bolder? <span class="field__hint">(required)</span></label>
+        <select class="select" id="heard" name="heard" required>
+          <option value="" disabled selected>Select an option</option>
+          {sources.map((source) => <option>{source}</option>)}
+        </select>
+      </div>
 
-        <!-- Honeypot: bots fill this, humans never see it. -->
-        <div class="form__hp" aria-hidden="true">
-          <label for="company">Company</label>
-          <input id="company" name="company" type="text" tabindex="-1" autocomplete="off" />
-        </div>
+      <div class="field">
+        <label class="field__label" for="message">Message</label>
+        <textarea class="textarea" id="message" name="message" rows="3"></textarea>
+      </div>
 
-        <button type="submit" class="btn btn--primary btn--lg">Send request</button>
-        <p class="form__msg" data-form-msg hidden role="status"></p>
-      </form>
-    </div>
+      <div class="form__trap" aria-hidden="true">
+        <label for="company">Company</label>
+        <input id="company" name="company" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn--primary btn--lg">Submit</button>
+      </div>
+      <p class="form__status" data-form-status hidden role="status"></p>
+    </form>
   </div>
-</BaseLayout>
+</PageLayout>
 
 <style>
-  .page { max-width: var(--w-prose); }
-  .page h1 { margin-block: var(--s-2) var(--s-4); }
+  .customs { display: grid; gap: var(--s-7); }
 
-  .notes {
-    margin-block: var(--s-6);
-    padding: var(--s-5);
-    background: var(--c-bg-raised);
-    border-radius: var(--r-md);
+  .customs__notes dl { margin: 0; }
+  .customs__notes dt {
+    font-family: var(--font-display);
+    color: var(--c-text-strong);
+    margin-bottom: var(--s-1);
   }
-  .notes h2 { font-size: var(--t-md); margin-bottom: var(--s-3); }
-  .notes ul { margin: 0; padding-left: var(--s-5); font-size: var(--t-sm); }
-  .notes li + li { margin-top: var(--s-2); }
+  .customs__notes dd { margin: 0 0 var(--s-5); font-size: var(--t-sm); }
+  .customs__notes dd:last-child { margin-bottom: 0; }
 
-  .form { display: grid; gap: var(--s-4); margin-top: var(--s-6); }
-  .form__row { display: grid; gap: var(--s-2); }
-  .form__row label { font-size: var(--t-sm); color: var(--c-text-strong); }
-  .form__opt { color: var(--c-text-muted); }
-  .form input, .form select, .form textarea {
-    width: 100%;
-    padding: var(--s-3) var(--s-4);
-    border: 1px solid var(--c-border-strong);
-    border-radius: var(--r-md);
-    background: var(--c-bg);
-    font-size: var(--t-base);
+  /* Form first on small screens — it is why people came. */
+  .customs__notes { order: 2; }
+
+  @media (min-width: 60rem) {
+    .customs { grid-template-columns: minmax(0, 1fr) minmax(0, var(--w-form)); gap: var(--s-9); align-items: start; }
+    .customs__notes { order: 0; position: sticky; top: 6rem; padding-right: var(--s-6); border-right: 1px solid var(--c-border); }
   }
-  .form textarea { resize: vertical; }
-  .form__hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-  .form button { justify-self: start; }
-  .form__msg { margin: 0; font-size: var(--t-sm); }
-  .form__msg[data-tone='ok'] { color: var(--c-text-strong); }
-  .form__msg[data-tone='err'] { color: var(--c-sale); }
 </style>
 
 <script>
   const form = document.querySelector<HTMLFormElement>('[data-custom-form]');
-  const msg = document.querySelector<HTMLElement>('[data-form-msg]');
+  const status = document.querySelector<HTMLElement>('[data-form-status]');
+
+  function say(text: string, tone: 'ok' | 'err') {
+    if (!status) return;
+    status.textContent = text;
+    status.dataset.tone = tone;
+    status.hidden = false;
+  }
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!form.reportValidity()) return;
 
-    const btn = form.querySelector('button[type=submit]') as HTMLButtonElement;
+    const data = new FormData(form);
+    const metals = data.getAll('metals').map(String);
+    if (!metals.length) {
+      say('Please choose at least one metal.', 'err');
+      form.querySelector<HTMLInputElement>('input[name="metals"]')?.focus();
+      return;
+    }
+
+    const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
     btn.disabled = true;
     btn.textContent = 'Sending…';
 
     try {
-      const payload = Object.fromEntries(new FormData(form).entries());
+      const payload = { ...Object.fromEntries(data.entries()), metals };
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not send your request.');
-
+      const body = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !body.ok) throw new Error(body.error || 'Could not send your request.');
       form.reset();
-      if (msg) {
-        msg.textContent = 'Thank you — your request is on its way. I’ll be in touch by email.';
-        msg.dataset.tone = 'ok';
-        msg.hidden = false;
-      }
+      say('Thank you — your request is on its way. I’ll be in touch by email.', 'ok');
     } catch (err) {
-      if (msg) {
-        msg.textContent =
-          err instanceof Error
-            ? `${err.message} You can also email boldermade@gmail.com directly.`
-            : 'Something went wrong.';
-        msg.dataset.tone = 'err';
-        msg.hidden = false;
-      }
+      say(err instanceof Error ? err.message : 'Something went wrong.', 'err');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Send request';
+      btn.textContent = 'Submit';
     }
   });
 </script>

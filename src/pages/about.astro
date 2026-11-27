@@ -1,5 +1,5 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import PageLayout from '../layouts/PageLayout.astro';
 import { breadcrumbLd } from '../lib/seo.ts';
 
 /* Copy ported verbatim from the Squarespace /about page (which the nav labels
@@ -49,16 +49,13 @@ const jsonLd = [
 ];
 ---
 
-<BaseLayout
+<PageLayout
   title="FAQ + About"
+  heading="FAQs"
   description="Learn about bolder, customization options, and the artist's design philosophy. Women-owned small business, crafted in Toronto, Canada."
   path="/about"
   jsonLd={jsonLd}
 >
-  <div class="container section">
-    <div class="page">
-      <h1>FAQs</h1>
-
       <dl class="faq">
         {faqs.map((f) => (
           <div class="faq__item">
@@ -92,14 +89,9 @@ const jsonLd = [
           <a href="https://www.instagram.com/boldermade/" rel="noopener" target="_blank">Instagram</a>.
         </p>
       </section>
-    </div>
-  </div>
-</BaseLayout>
+</PageLayout>
 
 <style>
-  .page { max-width: var(--w-prose); }
-  .page h1 { margin-bottom: var(--s-6); }
-
   .faq { margin: 0; }
   .faq__item { border-top: 1px solid var(--c-border); padding-block: var(--s-5); }
   .faq__item:last-child { border-bottom: 1px solid var(--c-border); }
@@ -109,9 +101,9 @@ const jsonLd = [
     color: var(--c-text-strong);
     margin-bottom: var(--s-2);
   }
-  .faq__a { margin: 0; color: var(--c-text); }
+  .faq__a { margin: 0; }
 
   .bio, .reach { margin-top: var(--s-7); }
-  .bio h2, .reach h2 { margin-bottom: var(--s-4); }
+  .bio h2, .reach h2 { font-size: var(--t-lg); margin-bottom: var(--s-4); }
   .reach a { text-decoration: underline; }
 </style>

@@ -1,78 +1,148 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ProductGrid from '../components/ProductGrid.astro';
+import Price from '../components/Price.astro';
 import { getPublishedProducts } from '../lib/catalog.ts';
+import { imgUrl, srcSet, HERO_WIDTHS } from '../lib/images.ts';
 
 const products = await getPublishedProducts();
-const featured = products.filter((p) => !p.soldOut).slice(0, 8);
+const available = products.filter((p) => !p.soldOut);
+const lead = available[0];
+const leadImage = lead?.images[0];
+/* Eight fills the 4-, 3-(two rows + two) and 2-column grids without leaving a
+   lone card; the lead ring appears here too, which is normal for a storefront. */
+const featured = available.slice(0, 8);
 ---
 
 <BaseLayout
   title="bolder"
   description="Handmade statement rings, designed and cast by hand in Toronto. One-of-a-kind pieces with opals, fossilised shark teeth and raw sapphires, plus made-to-order."
   path="/"
-  wide
 >
   <section class="hero">
-    <div class="container container--wide">
-      <p class="eyebrow">handmade in Toronto</p>
-      <h1 class="hero__title">everything bolder is handmade to make a statement.</h1>
-      <div class="hero__actions">
-        <a class="btn btn--primary btn--lg" href="/shop">Shop rings</a>
-        <a class="btn btn--outline btn--lg" href="/custom-work">Commission a custom piece</a>
+    <div class="container container--wide hero__inner">
+      <div class="hero__copy">
+        <p class="eyebrow">handmade in Toronto</p>
+        <h1 class="hero__title">everything bolder is handmade to make a statement.</h1>
+        <div class="hero__actions">
+          <a class="btn btn--primary btn--lg" href="/shop">Shop rings</a>
+          <a class="btn btn--outline btn--lg" href="/custom-work">Request a custom</a>
+        </div>
       </div>
+
+      {lead && leadImage && (
+        <a class="hero__feature" href={`/shop/p/${lead.slug}`}>
+          <img
+            src={imgUrl(leadImage.key, 960)}
+            srcset={srcSet(leadImage.key, HERO_WIDTHS)}
+            sizes="(min-width: 56rem) 45vw, 100vw"
+            alt={leadImage.alt}
+            width="960"
+            height="1200"
+            fetchpriority="high"
+            decoding="async"
+          />
+          <span class="hero__caption">
+            <span class="hero__caption-title">{lead.displayTitle}</span>
+            <Price price={lead.fromPrice} from={lead.sizing === 'variants'} size="sm" />
+          </span>
+        </a>
+      )}
     </div>
   </section>
 
   <section class="section container container--wide">
-    <header class="section__head">
+    <header class="section-head">
       <h2>shop bolder</h2>
-      <a class="section__more" href="/shop">View all</a>
+      <a class="section-head__more" href="/shop">View all</a>
     </header>
     <ProductGrid products={featured} />
   </section>
 
   <section class="section container container--wide">
-    <div class="pitch">
-      <h2 class="pitch__title">lost wax casting, start to finish</h2>
-      <p class="pitch__body">
-        Every design begins as hard wax — carved, filed and melted by hand before it goes to
-        the casting studio. What comes back is sanded, polished and set here. No two pieces
-        leave the bench quite the same.
+    <div class="making">
+      <h2 class="making__title">How do you make your rings?</h2>
+      <!-- Samantha's own answer, verbatim from her FAQ. -->
+      <p>
+        I use a method called “lost wax casting”. I create my designs either from scratch using a
+        hard wax or from hard wax tubes. The wax is then filed, melted, carved etc. before it’s
+        taken to be professionally cast. Once I have my designs back in metal, that’s when the real
+        magic happens! Aka, I sand, polish and/or set any gemstones.
       </p>
-      <a class="pitch__link" href="/about">Read more about bolder</a>
+      <a class="making__link" href="/about">More questions, answered</a>
     </div>
   </section>
 </BaseLayout>
 
 <style>
-  .hero {
-    padding-block: clamp(3rem, 2rem + 8vw, 9rem);
-    border-bottom: 1px solid var(--c-border);
+  .hero { border-bottom: 1px solid var(--c-border); }
+
+  .hero__inner {
+    display: grid;
+    gap: var(--s-6);
+    padding-block: clamp(2rem, 1rem + 5vw, 5rem);
+    align-items: center;
   }
+
   .hero__title {
     font-size: var(--t-3xl);
-    max-width: 18ch;
+    max-width: 14ch;
     margin-block: var(--s-4) var(--s-6);
   }
   .hero__actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 
-  .section__head {
+  .hero__feature {
+    position: relative;
+    display: block;
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    background: var(--c-bg-sunken);
+    aspect-ratio: 4 / 3;
+    text-decoration: none;
+  }
+  .hero__feature img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--d-slow) var(--e-out);
+  }
+  .hero__feature:hover img { transform: scale(1.02); }
+
+  .hero__caption {
+    position: absolute;
+    inset-inline-start: var(--s-4);
+    inset-block-end: var(--s-4);
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-3);
+    padding: var(--s-2) var(--s-4);
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--c-bg) 92%, transparent);
+    backdrop-filter: blur(8px);
+    font-size: var(--t-sm);
+  }
+  .hero__caption-title { font-family: var(--font-display); color: var(--c-text-strong); }
+
+  @media (min-width: 56rem) {
+    .hero__inner { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: var(--s-8); }
+    .hero__feature { aspect-ratio: 4 / 5; max-height: min(78vh, 46rem); justify-self: end; width: 100%; }
+  }
+
+  .section-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s-4);
     margin-bottom: var(--s-5);
   }
-  .section__more { font-size: var(--t-sm); color: var(--c-text-muted); }
-  .section__more:hover { color: var(--c-text-strong); }
+  .section-head__more { font-size: var(--t-sm); color: var(--c-text-muted); }
+  .section-head__more:hover { color: var(--c-text-strong); }
 
-  .pitch {
-    border-top: 1px solid var(--c-border);
-    padding-top: var(--s-6);
+  .making {
     max-width: var(--w-prose);
+    padding-top: var(--s-section);
+    border-top: 1px solid var(--c-border);
   }
-  .pitch__title { margin-bottom: var(--s-4); }
-  .pitch__body { color: var(--c-text); }
-  .pitch__link { font-size: var(--t-sm); text-decoration: underline; }
+  .making__title { font-size: var(--t-lg); margin-bottom: var(--s-4); }
+  .making__link { font-size: var(--t-sm); text-decoration: underline; }
 </style>

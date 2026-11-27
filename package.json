@@ -27,6 +27,8 @@
     "@astrojs/cloudflare": "^12.6.10",
     "@astrojs/react": "^6.0.5",
     "@astrojs/sitemap": "^3.6.0",
+    "@fontsource-variable/raleway": "^5.3.0",
+    "@fontsource/alata": "^5.3.0",
     "@keystatic/astro": "^5.0.6",
     "@keystatic/core": "^0.5.47",
     "astro": "^5.14.1",

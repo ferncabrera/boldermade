@@ -27,19 +27,17 @@ const needsSize =
 
 <div class="atc" data-add-to-cart data-slug={product.slug}>
   {needsSize && (
-    <div class="atc__field">
-      <label class="atc__label" for={`size-${product.slug}`}>
+    <div class="field">
+      <label class="field__label" for={`size-${product.slug}`}>
         Ring size
-        {priceVaries && <span class="atc__hint">price varies by size</span>}
-        {product.sizing === 'any' && <span class="atc__hint">made to your size</span>}
+        {priceVaries && <span class="field__hint field__hint--caps">price varies by size</span>}
+        {product.sizing === 'any' && <span class="field__hint field__hint--caps">made to your size</span>}
       </label>
-      <select class="atc__select" id={`size-${product.slug}`} data-size-select required>
+      <select class="select" id={`size-${product.slug}`} data-size-select required>
         <option value="" disabled selected>Choose a size</option>
         {sizeOptions.map((o) => <option value={o.value}>{o.label}</option>)}
       </select>
-      <p class="atc__help">
-        Not sure? <a href="/sizing">How to measure your ring size</a>
-      </p>
+      <p class="field__help">Not sure? <a href="/sizing">How to measure your ring size</a></p>
     </div>
   )}
 
@@ -56,26 +54,7 @@ const needsSize =
 
 <style>
   .atc { display: grid; gap: var(--s-4); }
-  .atc__field { display: grid; gap: var(--s-2); }
-  .atc__label {
-    display: flex; align-items: baseline; gap: var(--s-3);
-    font-size: var(--t-sm); color: var(--c-text-strong);
-  }
-  .atc__hint {
-    font-size: var(--t-xs); color: var(--c-text-muted);
-    text-transform: uppercase; letter-spacing: var(--ls-wide);
-  }
-  .atc__select {
-    width: 100%;
-    padding: var(--s-3) var(--s-4);
-    border: 1px solid var(--c-border-strong);
-    border-radius: var(--r-md);
-    background: var(--c-bg);
-    font-size: var(--t-base);
-  }
-  .atc__msg { margin: 0; font-size: var(--t-sm); color: var(--c-text-muted); }
-  .atc__help { margin: 0; font-size: var(--t-xs); color: var(--c-text-muted); }
-  .atc__help a { text-decoration: underline; }
+  .atc__msg { margin: 0; font-size: var(--t-sm); color: var(--c-sale); }
 </style>
 
 <script>

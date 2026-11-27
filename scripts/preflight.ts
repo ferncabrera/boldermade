@@ -38,10 +38,16 @@ if (wrangler.includes('PLACEHOLDER_CREATE_WITH_WRANGLER')) {
 }
 
 // 3. Draft policy pages must be signed off.
-for (const page of ['returns', 'privacy', 'shipping']) {
-  const p = join(ROOT, 'src/pages/policies', `${page}.astro`);
-  if (existsSync(p) && readFileSync(p, 'utf8').includes('draft-warning')) {
-    warn.push(`/policies/${page} still shows a draft banner`);
+const builtPages = join(ROOT, 'dist');
+if (existsSync(builtPages)) {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? (e.name.startsWith('_') ? [] : walk(join(dir, e.name))) : e.name.endsWith('.html') ? [join(dir, e.name)] : []
+    );
+  for (const file of walk(builtPages)) {
+    if (readFileSync(file, 'utf8').includes('data-notice="draft"')) {
+      warn.push(`${file.slice(builtPages.length).replace(/(\/index)?\.html$/, '') || '/'} still shows a draft banner`);
+    }
   }
 }
 

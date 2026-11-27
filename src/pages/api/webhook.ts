@@ -2,6 +2,7 @@ export const prerender = false;
 
 import type { APIRoute } from 'astro';
 import Stripe from 'stripe';
+import catalog from '../../generated/catalog.json' with { type: 'json' };
 
 /**
  * Stripe webhook.
@@ -49,6 +50,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const session = event.data.object as Stripe.Checkout.Session;
 
+  // `completed` also fires for payment methods that settle later. Nothing is
+  // sold, and nobody should be told it is, until the money has arrived.
+  if (session.payment_status !== 'paid') return new Response('awaiting payment', { status: 200 });
+
   // metadata carries "slug|size|qty" per line, written at session creation.
   const lines = Object.entries(session.metadata ?? {})
     .filter(([k]) => k.startsWith('item_'))
@@ -60,7 +65,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   // Mark sold. Best-effort; KV propagation is eventually consistent.
   if (env.SOLD) {
     await Promise.all(
-      lines.map((l) =>
+      lines.filter(isFiniteStock).map((l) =>
         env.SOLD.put(`${l.slug}:${l.size}`, new Date().toISOString(), {
           metadata: { sessionId: session.id },
         }).catch((e: unknown) => console.error('KV write failed', l.slug, e))
@@ -72,6 +77,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   return new Response('ok', { status: 200 });
 };
+
+/** Made-to-order rings never sell out, so they must never be flagged sold. */
+function isFiniteStock(line: { slug: string; size: string }): boolean {
+  const product = catalog.find((p) => p.slug === line.slug);
+  if (!product) return false;
+  const variant =
+    product.sizing === 'variants'
+      ? product.variants.find((v) => v.size === line.size)
+      : product.variants[0];
+  return variant?.stock != null;
+}
 
 async function notifyOwner(
   env: Record<string, string | undefined>,

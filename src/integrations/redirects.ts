@@ -31,6 +31,10 @@ export function redirectsIntegration(): AstroIntegration {
           '# it into two indexed URLs. Collapse them.',
           '/home / 301',
           '',
+          '# Squarespace published its sitemap at /sitemap.xml; anything that',
+          '# remembered that path should find the new index.',
+          '/sitemap.xml /sitemap-index.xml 301',
+          '',
           '# Retired Squarespace product URLs -> readable slugs.',
         ];
 
@@ -54,7 +58,7 @@ export function redirectsIntegration(): AstroIntegration {
 
         const outDir = fileURLToPath(dir);
         writeFileSync(join(outDir, '_redirects'), lines.join('\n'), 'utf8');
-        logger.info(`wrote ${count + 2} redirects to _redirects`);
+        logger.info(`wrote ${count + 3} redirects to _redirects`);
 
         writeFileSync(
           join(outDir, '.assetsignore'),

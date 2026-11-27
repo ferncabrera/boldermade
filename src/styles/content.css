@@ -1,0 +1,46 @@
+/* Long-form and editorial content: rich text, tables, notices. */
+
+/* Rich text rendered from Markdoc product + page copy. */
+.prose { max-width: var(--w-prose); }
+.prose > * + * { margin-top: var(--s-4); }
+.prose h2 { margin-top: var(--s-7); font-size: var(--t-lg); }
+.prose h3 { margin-top: var(--s-6); font-size: var(--t-md); }
+.prose a { text-decoration: underline; }
+.prose ul, .prose ol { padding-left: var(--s-5); }
+.prose li + li { margin-top: var(--s-2); }
+.prose strong { color: var(--c-text-strong); font-weight: 600; }
+
+/* Markdoc wraps output in <article>; keep it transparent to layout. */
+.prose > article > * + * { margin-top: var(--s-4); }
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: var(--s-3) var(--s-2);
+  border-bottom: 1px solid var(--c-border);
+}
+.data-table thead th {
+  color: var(--c-text-muted);
+  font-weight: 500;
+  font-size: var(--t-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--ls-wide);
+}
+
+/* Label/value rows: product meta, contact methods. */
+.meta-list { margin: 0; display: grid; font-size: var(--t-sm); }
+.meta-list > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 9rem) 1fr;
+  gap: var(--s-3);
+  padding-block: var(--s-3);
+  border-top: 1px solid var(--c-border);
+}
+.meta-list dt { color: var(--c-text-muted); }
+.meta-list dd { margin: 0; }

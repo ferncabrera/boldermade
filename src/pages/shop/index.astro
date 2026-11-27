@@ -5,8 +5,8 @@ import { getPublishedProducts } from '../../lib/catalog.ts';
 import { breadcrumbLd } from '../../lib/seo.ts';
 
 const products = await getPublishedProducts();
-/* Available first, sold last — sold pieces stay live as portfolio (§D8) but
-   should not push purchasable rings below the fold. */
+/* Available first, sold last — sold pieces stay live as an archive (plan D8)
+   but should not push purchasable rings below the fold. */
 const ordered = [...products].sort((a, b) => Number(a.soldOut) - Number(b.soldOut));
 const available = ordered.filter((p) => !p.soldOut).length;
 
@@ -18,16 +18,14 @@ const jsonLd = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Shop', path:
   description="Every bolder ring currently available — one-of-a-kind pieces and made-to-order designs, handmade in Toronto. Prices in CAD, shipping worldwide."
   path="/shop"
   jsonLd={jsonLd}
-  wide
 >
   <div class="container container--wide section">
-    <header class="shop__head">
+    <header class="shop-head">
       <p class="eyebrow">the experimental collection</p>
       <h1>Shop</h1>
-      <p class="lede">
-        {available} {available === 1 ? 'piece' : 'pieces'} available right now. Sold pieces stay
-        up so you can see the range — if something sold that you love,
-        <a href="/custom-work">a custom version</a> is usually possible.
+      <p class="shop-head__count">
+        {available} {available === 1 ? 'piece' : 'pieces'} available. Sold pieces stay up as an
+        archive — for something similar, <a href="/custom-work">ask about a custom</a>.
       </p>
     </header>
 
@@ -36,6 +34,7 @@ const jsonLd = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Shop', path:
 </BaseLayout>
 
 <style>
-  .shop__head { max-width: var(--w-prose); margin-bottom: var(--s-7); }
-  .shop__head h1 { margin-block: var(--s-2) var(--s-4); }
+  .shop-head { display: grid; gap: var(--s-2); max-width: var(--w-prose); margin-bottom: var(--s-6); }
+  .shop-head__count { color: var(--c-text-muted); font-size: var(--t-sm); }
+  .shop-head__count a { text-decoration: underline; }
 </style>

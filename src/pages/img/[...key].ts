@@ -1,6 +1,7 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
+import { IMAGE_WIDTHS } from '../../lib/images.ts';
 
 /**
  * Product photography: R2 origin + Cloudflare Image Transformations.
@@ -19,7 +20,9 @@ import type { APIRoute } from 'astro';
  * warm; it rides the same CDN. What R2 alone cannot do is resize.
  */
 
-const ALLOWED_WIDTHS = new Set([160, 200, 320, 480, 640, 960, 1200, 1280, 1920, 2500]);
+const ALLOWED_WIDTHS = new Set<number>(IMAGE_WIDTHS);
+/** Fixed, not a query parameter — see src/lib/images.ts for why. */
+const QUALITY = 82;
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 function guessType(key: string): string {
@@ -89,11 +92,6 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
 
   // --- transform route -----------------------------------------------------
   const width = Number(url.searchParams.get('w') ?? 960);
-  const quality = Math.min(95, Math.max(40, Number(url.searchParams.get('q') ?? 82)));
-  const fitParam = url.searchParams.get('fit') ?? 'cover';
-  const fit = (['cover', 'contain', 'scale-down'] as const).includes(fitParam as never)
-    ? (fitParam as 'cover' | 'contain' | 'scale-down')
-    : 'cover';
 
   // Capped so the endpoint cannot be used to mint unbounded transformation
   // variants — each distinct variant is separately billable and cached.
@@ -129,7 +127,8 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
   const originUrl = new URL(`/img/raw/${raw}`, url.origin).toString();
 
   const transformed = await fetch(originUrl, {
-    cf: { image: { width, quality, fit, format } },
+    // scale-down never upscales a small original.
+    cf: { image: { width, quality: QUALITY, fit: 'scale-down', format } },
   } as RequestInit);
 
   if (!transformed.ok) {
@@ -149,6 +148,6 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
 
   const out = new Response(transformed.body, transformed);
   out.headers.set('cache-control', IMMUTABLE);
-  out.headers.set('x-image-transform', `w=${width};q=${quality};fit=${fit};f=${format}`);
+  out.headers.set('x-image-transform', `w=${width};f=${format}`);
   return out;
 };

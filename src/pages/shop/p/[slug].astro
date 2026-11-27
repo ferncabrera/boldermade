@@ -27,7 +27,7 @@ const cheapest = product.variants.reduce(
 const priceVaries = new Set(product.variants.map((v) => v.effectivePrice)).size > 1;
 const related = all.filter((p) => p.slug !== product.slug && !p.soldOut).slice(0, 4);
 
-const ogImage = product.images[0] ? canonical(imgUrl(product.images[0].key, { width: 1200 })) : undefined;
+const ogImage = product.images[0] ? canonical(imgUrl(product.images[0].key, 1200)) : undefined;
 
 const jsonLd = [
   breadcrumbLd([
@@ -35,7 +35,7 @@ const jsonLd = [
     { name: 'Shop', path: '/shop' },
     { name: product.displayTitle, path: `/shop/p/${product.slug}` },
   ]),
-  productLd(product, product.images.map((i) => canonical(imgUrl(i.key, { width: 1200 })))),
+  productLd(product, product.images.map((i) => canonical(imgUrl(i.key, 1200)))),
 ];
 
 const sizeLabel =
@@ -54,9 +54,8 @@ const sizeLabel =
   imageAlt={product.images[0]?.alt}
   type="product"
   jsonLd={jsonLd}
-  wide
 >
-  <div class="container container--wide section">
+  <div class="container section">
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="/shop">Shop</a> <span aria-hidden="true">/</span> <span>{product.displayTitle}</span>
     </nav>
@@ -90,7 +89,7 @@ const sizeLabel =
 
         <AddToCart product={product} />
 
-        <dl class="pdp__meta">
+        <dl class="meta-list pdp__meta">
           {product.leadTime && (
             <div><dt>Lead time</dt><dd>{product.leadTime}</dd></div>
           )}
@@ -127,8 +126,8 @@ const sizeLabel =
 
   .pdp {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: var(--s-7);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: clamp(var(--s-6), 5vw, var(--s-8));
     align-items: start;
   }
 
@@ -138,22 +137,12 @@ const sizeLabel =
   .pdp__size { margin: 0; color: var(--c-text-muted); font-size: var(--t-sm); }
   .pdp__desc { margin-block: var(--s-2); }
 
-  .pdp__meta {
-    margin: 0;
-    display: grid;
-    gap: var(--s-3);
-    border-top: 1px solid var(--c-border);
-    padding-top: var(--s-4);
-    font-size: var(--t-sm);
-  }
-  .pdp__meta > div { display: grid; grid-template-columns: 8rem 1fr; gap: var(--s-3); }
-  .pdp__meta dt { color: var(--c-text-muted); }
-  .pdp__meta dd { margin: 0; }
+  .pdp__meta > div:last-child { border-bottom: 1px solid var(--c-border); }
 
   .pdp__care summary { cursor: pointer; font-size: var(--t-sm); color: var(--c-text-strong); }
   .pdp__care[open] summary { margin-bottom: var(--s-3); }
 
-  .related { margin-top: var(--s-9); border-top: 1px solid var(--c-border); padding-top: var(--s-6); }
+  .related { margin-top: var(--s-section); border-top: 1px solid var(--c-border); padding-top: var(--s-6); }
   .related__title { margin-bottom: var(--s-5); font-size: var(--t-lg); }
 
   @media (max-width: 56rem) {

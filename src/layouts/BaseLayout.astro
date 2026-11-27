@@ -3,21 +3,31 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
-import { buildSeo, organizationLd, websiteLd, type SeoInput } from '../lib/seo.ts';
+import { getPublishedProducts } from '../lib/catalog.ts';
+import { imgUrl } from '../lib/images.ts';
+import { safeJson } from '../lib/html.ts';
+import { buildSeo, canonical, organizationLd, websiteLd, type SeoInput } from '../lib/seo.ts';
 
 interface Props extends SeoInput {
   jsonLd?: unknown[];
-  wide?: boolean;
 }
 
-const { jsonLd = [], wide = false, ...seoInput } = Astro.props;
-const seo = buildSeo(seoInput);
+const { jsonLd = [], ...seoInput } = Astro.props;
 
-/* Build with NOINDEX=1 for any deploy that is not production. Belt and braces
-   behind Cloudflare Access: if the gate is ever misconfigured, the pages still
-   cannot be indexed. Asserted by scripts/preflight.ts for production builds. */
-const forceNoindex = process.env.NOINDEX === '1';
-const noindex = seo.noindex || forceNoindex;
+/* Pages without a photo of their own share the first purchasable ring's cover.
+   A real photograph beats a generic card, and it cannot point at a file that
+   does not exist — which a static /og-default.jpg did, on eleven pages. */
+const featured = (await getPublishedProducts()).find((p) => !p.soldOut && p.images[0]);
+const fallbackImage = featured?.images[0]
+  ? { url: canonical(imgUrl(featured.images[0].key, 1200)), alt: featured.images[0].alt }
+  : undefined;
+
+const seo = buildSeo(seoInput, fallbackImage);
+
+/* NOINDEX=1 marks any non-production build. Belt and braces behind Cloudflare
+   Access: if the gate is misconfigured the pages still cannot be indexed. */
+const noindex = seo.noindex || process.env.NOINDEX === '1';
+
 const structured = [organizationLd(), websiteLd(), ...jsonLd];
 ---
 
@@ -37,30 +47,23 @@ const structured = [organizationLd(), websiteLd(), ...jsonLd];
     <meta property="og:title" content={seo.title} />
     <meta property="og:description" content={seo.description} />
     <meta property="og:url" content={seo.canonical} />
-    <meta property="og:image" content={seo.image} />
-    <meta property="og:image:alt" content={seo.imageAlt} />
+    {seo.image && <meta property="og:image" content={seo.image} />}
+    {seo.image && <meta property="og:image:alt" content={seo.imageAlt} />}
     <meta property="og:locale" content="en_CA" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content={seo.image ? 'summary_large_image' : 'summary'} />
 
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Alata&family=Raleway:wght@400;500;600&display=swap"
-    />
-
     {structured.map((ld) => (
-      <script is:inline type="application/ld+json" set:html={JSON.stringify(ld)} />
+      <script is:inline type="application/ld+json" set:html={safeJson(ld)} />
     ))}
   </head>
 
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <Header />
-    <main id="main" class:list={['main', wide && 'main--wide']}>
+    <main id="main">
       <slot />
     </main>
     <Footer />
@@ -69,5 +72,5 @@ const structured = [organizationLd(), websiteLd(), ...jsonLd];
 </html>
 
 <style>
-  .main { flex: 1 0 auto; }
+  main { flex: 1 0 auto; }
 </style>

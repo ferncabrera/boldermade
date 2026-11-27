@@ -75,7 +75,10 @@ function renderMarkdoc(content: unknown): string {
       ? (content as { node: unknown }).node
       : content;
   if (!node) return '';
-  return Markdoc.renderers.html(Markdoc.transform(node as never)) ?? '';
+  const html = Markdoc.renderers.html(Markdoc.transform(node as never)) ?? '';
+  // An empty field still renders a bare <article></article>. Callers test for
+  // truthiness to decide whether to show a section, so report that as empty.
+  return html.replace(/<[^>]+>/g, '').trim() ? html : '';
 }
 
 function cleanTitle(title: string): string {

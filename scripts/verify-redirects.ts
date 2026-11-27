@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const base = (process.argv[2] ?? 'http://localhost:8788').replace(/\/$/, '');
+const base = (process.argv[2] ?? 'http://localhost:8787').replace(/\/$/, '');
 
 const rules = readFileSync(join(ROOT, 'dist/_redirects'), 'utf8')
   .split('\n')
@@ -25,8 +25,10 @@ for (const rule of rules) {
     const ok = String(res.status) === rule.code && location?.endsWith(rule.to!);
     if (!ok) { failed++; console.log(`  ✗ ${rule.from}  ->  ${res.status} ${location ?? ''} (want ${rule.code} ${rule.to})`); continue; }
 
-    const final = await fetch(new URL(rule.to!, base), { redirect: 'follow' });
-    if (!final.ok) { failed++; console.log(`  ✗ ${rule.from}  ->  target ${rule.to} returned ${final.status}`); continue; }
+    // The target must answer 200 itself. A second redirect here is a chain:
+    // slower for people and a weaker signal for crawlers.
+    const final = await fetch(new URL(rule.to!, base), { redirect: 'manual' });
+    if (final.status !== 200) { failed++; console.log(`  ✗ ${rule.from}  ->  target ${rule.to} returned ${final.status} (want a direct 200)`); continue; }
     console.log(`  ✓ ${rule.from}`);
   } catch (err) {
     failed++;

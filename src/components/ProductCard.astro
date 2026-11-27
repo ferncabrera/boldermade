@@ -20,9 +20,9 @@ const showFrom = product.sizing === 'variants' && new Set(product.variants.map((
     <div class="card__media">
       {cover ? (
         <img
-          src={imgUrl(cover.key, { width: 640 })}
+          src={imgUrl(cover.key, 640)}
           srcset={srcSet(cover.key, GRID_WIDTHS)}
-          sizes="(max-width: 40rem) 50vw, (max-width: 70rem) 33vw, 25vw"
+          sizes="(min-width: 64rem) 25vw, (min-width: 40rem) 33vw, 50vw"
           alt={cover.alt}
           width="640"
           height="800"
@@ -82,13 +82,12 @@ const showFrom = product.sizing === 'variants' && new Set(product.variants.map((
     gap: var(--s-2);
   }
 
-  .card__body { padding-block-start: var(--s-3); }
+  .card__body { padding-block-start: var(--s-3); display: grid; gap: var(--s-1); }
 
   .card__title {
     font-size: var(--t-base);
     font-weight: 400;
     letter-spacing: var(--ls-normal);
-    margin-bottom: var(--s-1);
   }
   .card__link:hover .card__title { text-decoration: underline; text-underline-offset: 0.18em; }
 </style>

@@ -1,0 +1,27 @@
+---
+/** An inline callout. `draft` marks copy that has not been signed off — and is
+    what `npm run preflight` looks for before a production deploy. */
+interface Props { tone?: 'info' | 'draft' }
+const { tone = 'info' } = Astro.props;
+---
+
+<aside class:list={['notice', `notice--${tone}`]} data-notice={tone}>
+  {tone === 'draft' && <strong class="notice__label">Draft</strong>}
+  <div class="notice__body"><slot /></div>
+</aside>
+
+<style>
+  .notice {
+    display: flex;
+    gap: var(--s-3);
+    align-items: baseline;
+    padding: var(--s-4);
+    border-radius: var(--r-md);
+    font-size: var(--t-sm);
+    background: var(--c-bg-raised);
+    border: 1px solid var(--c-border);
+  }
+  .notice--draft { border-color: var(--c-sale); color: var(--c-sale); background: transparent; }
+  .notice__label { text-transform: uppercase; letter-spacing: var(--ls-wide); font-size: var(--t-xs); flex: none; }
+  .notice__body :global(p) { margin: 0; }
+</style>
