@@ -99,7 +99,8 @@ test.describe('POST /api/webhook', () => {
     // Not paid yet (a bank debit, say): nothing is sold.
     const pending = event('evt_pending', { payment_status: 'unpaid', metadata: { item_0: `${oneOff!.slug}||1` } });
     expect(await (await deliver(request, pending)).text()).toBe('awaiting payment');
-    expect((await post(request, '/api/checkout', cart)).status()).not.toBe(409);
+    // Still for sale: the cart is accepted, and stops only for want of a Stripe key.
+    expect((await post(request, '/api/checkout', cart)).status()).toBe(503);
 
     const paid = event('evt_paid', { payment_status: 'paid', metadata: { country, item_0: `${oneOff!.slug}||1` } });
     const first = await deliver(request, paid);

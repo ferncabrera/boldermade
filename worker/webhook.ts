@@ -32,14 +32,17 @@ interface Line { slug: string; size: string; qty: number }
 type Outcome = { line: Line; title: string; result: 'committed' | 'manual' | 'failed'; left?: number };
 
 export async function webhook(request: Request, env: Env): Promise<Response> {
-  const secret = env.STRIPE_SECRET_KEY;
   const whsec = env.STRIPE_WEBHOOK_SECRET;
   const signature = request.headers.get('stripe-signature');
 
-  if (!secret || !whsec) return new Response('not configured', { status: 503 });
+  if (!whsec) return new Response('not configured', { status: 503 });
   if (!signature) return new Response('missing signature', { status: 400 });
 
-  const stripe = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
+  // Only the signature check is used here, and that needs the webhook secret,
+  // not the API key. Nothing below calls Stripe.
+  const stripe = new Stripe(env.STRIPE_SECRET_KEY || 'sk_not_used_for_signature_checks', {
+    httpClient: Stripe.createFetchHttpClient(),
+  });
 
   let event: Stripe.Event;
   try {
