@@ -29,27 +29,27 @@
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.10",
     "@astrojs/react": "^6.0.5",
-    "@astrojs/sitemap": "^3.6.0",
+    "@astrojs/sitemap": "^3.7.6",
     "@fontsource-variable/raleway": "^5.3.0",
     "@fontsource/alata": "^5.3.0",
     "@keystatic/astro": "^5.0.6",
     "@keystatic/core": "^0.5.47",
     "astro": "^5.14.1",
-    "nanostores": "^0.11.4",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "sharp": "^0.34.5",
-    "stripe": "^18.5.0",
+    "nanostores": "^1.5.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.5",
+    "stripe": "^23.2.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
+    "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.18.1",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "typescript": "^5.9.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.131.1"
+    "wrangler": "^4.169.0"
   }
 }
