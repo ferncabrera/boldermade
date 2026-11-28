@@ -57,7 +57,9 @@ test.describe('what the shop reports to analytics', () => {
     const item = { item_id: piece.slug, item_name: piece.title, price, quantity: 1 };
     // What the server answers: the link to Stripe, and the order as it will be charged.
     const order = { currency: 'CAD', value: price, shipping: 20, items: [item] };
-    await page.route('**/api/checkout', (route) => route.fulfill({ json: { url: '#at-stripe', order } }));
+    await page.route('**/api/checkout', (route) =>
+      route.fulfill({ json: { url: '#at-stripe', id: 'cs_test_analytics', order } })
+    );
 
     const reported = await listen(page);
     await page.goto(`/shop/p/${piece.slug}`);
@@ -75,7 +77,12 @@ test.describe('what the shop reports to analytics', () => {
     expect(events[1]).toMatchObject({ currency: 'CAD', value: price, items: [{ item_id: piece.slug, price }] });
     expect(events[4]).toEqual({ name: 'begin_checkout', ...order });
 
-    // Back from Stripe.
+    // Some other checkout's thank-you page — an old one from history, say — is not this sale.
+    await page.goto('/checkout/success?session_id=cs_test_some_other');
+    await page.waitForLoadState('networkidle');
+    expect(await reported()).toEqual([]);
+
+    // Back from Stripe, from the checkout that was begun.
     await page.goto('/checkout/success?session_id=cs_test_analytics');
     await expect.poll(reported).toEqual([{ name: 'purchase', transaction_id: 'cs_test_analytics', ...order }]);
 

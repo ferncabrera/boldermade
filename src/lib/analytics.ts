@@ -75,15 +75,16 @@ export function trackItem(name: 'view_item' | 'add_to_cart' | 'remove_from_cart'
 /* ---- the order, carried across the trip to Stripe and back --------------- */
 
 const PENDING = 'bolder.checkout.v1';
-const REPORTED = 'bolder.reported.v1';
-/** Stripe keeps a checkout page open for at most a day. */
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** Called as the customer leaves for Stripe. */
-export function beginCheckout(order: OrderSummary | undefined): void {
+/**
+ * Called as the customer leaves for Stripe. The order is remembered under the
+ * id of that one Stripe checkout, so only that checkout coming back paid can
+ * ever be reported as a sale.
+ */
+export function beginCheckout(order: OrderSummary | undefined, checkoutId: string | undefined): void {
   if (!order) return;
   try {
-    localStorage.setItem(PENDING, JSON.stringify({ order, at: Date.now() }));
+    if (checkoutId) localStorage.setItem(PENDING, JSON.stringify({ id: checkoutId, order }));
   } catch {
     /* private mode: the purchase will simply not be reported */
   }
@@ -91,19 +92,20 @@ export function beginCheckout(order: OrderSummary | undefined): void {
 }
 
 /**
- * Called on the thank-you page. Reports the order remembered above, once:
- * reloading the page, or opening it again from history, reports nothing.
+ * Called on the thank-you page, which Stripe opens with the checkout's id in
+ * the address. Reports the order remembered for that id, once: what was
+ * remembered is forgotten here, so reloading the page, finding it again in
+ * history, or arriving with any other id reports nothing.
  */
-export function completePurchase(sessionId: string | null): void {
-  if (!sessionId) return;
+export function completePurchase(checkoutId: string | null): void {
+  if (!checkoutId) return;
   try {
     const raw = localStorage.getItem(PENDING);
+    if (!raw) return;
+    const pending = JSON.parse(raw) as { id?: string; order?: OrderSummary };
+    if (pending.id !== checkoutId || !pending.order) return;
     localStorage.removeItem(PENDING);
-    if (!raw || localStorage.getItem(REPORTED) === sessionId) return;
-    const { order, at } = JSON.parse(raw) as { order: OrderSummary; at: number };
-    if (!order || Date.now() - at > MAX_AGE_MS) return;
-    localStorage.setItem(REPORTED, sessionId);
-    track('purchase', { transaction_id: sessionId, ...order });
+    track('purchase', { transaction_id: checkoutId, ...pending.order });
   } catch {
     /* nothing remembered, or storage blocked */
   }
