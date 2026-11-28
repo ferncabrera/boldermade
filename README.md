@@ -68,10 +68,12 @@ npm run test:e2e   # builds, then 73 browser tests against the real Worker
 
 ## What is left before launch
 
-1. **Accounts** — Stripe (Samantha's), domain DNS on Cloudflare, Resend, the
+1. **Make this repository private.** It is public today; drafts and, later,
+   original uploaded photos would be world-readable. See [REVIEW.md](docs/REVIEW.md) §0.
+2. **Accounts** — Stripe (Samantha's), domain DNS on Cloudflare, Resend, the
    editor's GitHub App. See [ACCOUNTS.md](docs/ACCOUNTS.md) and [DEPLOY.md](docs/DEPLOY.md).
-2. **One real test payment** end to end in Stripe test mode ([VALIDATION.md](docs/VALIDATION.md) §6).
-3. **Samantha's numbers and words** — real shipping rates, lead time on
+3. **One real test payment** end to end in Stripe test mode ([VALIDATION.md](docs/VALIDATION.md) §6).
+4. **Samantha's numbers and words** — real shipping rates, lead time on
    made-to-order rings, sign-off on the three policies and the sizing page.
-4. **Merge to `main`** so the publish workflow starts running.
-5. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).
+5. **Merge to `main`** so the publish workflow starts running.
+6. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).

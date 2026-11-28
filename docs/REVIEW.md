@@ -21,7 +21,7 @@ locally but waits on an account that does not exist yet.
 
 | | Decided | Outcome |
 |---|---|---|
-| **D-A** Photos | A1 — in the repository | Done. R2, the `/img` route and the upload scripts are deleted. Uploads are shrunk and stripped of location data by the publish workflow; originals are not deployed |
+| **D-A** Photos | A1 — in the repository | Done, and re-examined on the 28th (below). R2, the `/img` route and the upload scripts are deleted. Cloudflare still serves every photo; the repository only stores the originals. Uploads are shrunk and stripped of location data by the publish workflow, and originals are not deployed — **but the upload as it arrived stays in git history**, which matters because the repository is public |
 | **D-B** Shipping | B1 — destination chosen in the cart | Done. One rate per session, address restricted to that zone |
 | **D-C** Publishing | C1 — GitHub Actions | Written, not yet run: it starts when the branch reaches `main` or a pull request opens |
 | **D-D** Staging | `staging.boldermade.ca`, separate Worker | Configured in `wrangler.toml`; waits on DNS and one `wrangler kv namespace create` |
@@ -45,6 +45,56 @@ locally but waits on an account that does not exist yet.
 | P1-9 | Nothing has run on real infrastructure | **Still true**, and now the main risk. See below |
 | P2 | Hardening items | Webhook is idempotent against Stripe's retries; stock edits are byte-preserving; the Worker bundle and original photos are provably not served (tested); hashed assets are cached immutably |
 
+### Photos: repository or R2? — checked again, 28 November
+
+The question was whether photos should go back to Cloudflare R2. Measured on
+this branch, with limits taken from Cloudflare's and GitHub's documentation:
+
+| | Today | Limit | Headroom |
+|---|---|---|---|
+| Original photos in `src/assets` | 79 files, 14 MB (median 110 kB) | GitHub: under 1 GB ideal, under 5 GB strongly recommended; 100 MiB per file | Years — see growth below |
+| Files deployed to Cloudflare | 419 | 20,000 per Worker version (free plan) | Room for roughly 4,500 photos at 4 renditions each |
+| Largest deployed file | 2.7 MB | 25 MiB | — |
+| Worker requests spent serving photos | 0 — static assets are free and unlimited | 100,000 Worker requests a day | Unaffected by traffic |
+| Build time for photos | 12 s cold for 330 renditions; under 1 s when cached | — | — |
+
+What going back to R2 would actually involve:
+
+- Keystatic's image field can only write into the repository. R2 means a
+  custom upload field, an authenticated upload endpoint, an image-serving
+  route, and a local-development stand-in — the pieces deleted on the 27th,
+  plus the uploader that was never built. Roughly 500 lines of
+  security-sensitive code, for a shop whose owner is not a developer.
+- Resizing would go back to Cloudflare's image transformations: 5,000 unique
+  transformations a month on the free plan, and **past that, new sizes fail
+  rather than bill**. Not close at this size, but it is a way for photos to
+  stop appearing that static files do not have.
+- Content and photos would live in two places. A commit could point at a photo
+  that is not there, and reverting a change would not revert its photos.
+
+Cost is not a factor either way: both are free at this size.
+
+**Verdict: keep photos in the repository.** R2 is the right home for one thing
+this site does not have yet — video. If Samantha wants her FAQ videos on the new
+site they should go to R2 (or Cloudflare Stream), never into git. Revisit
+photos if the catalogue passes a few thousand, or several people upload daily.
+
+**The real cost is history, and visibility.** The workflow shrinks an upload
+after it is committed, so the original stays in history: about 30 MB a month if
+she uploads full-size phone photos for one new piece, around 360 MB a year. That
+reaches GitHub's "ideally under 1 GB" in about three years and is cleared with
+one history-rewrite command if it ever matters.
+
+More important: **`ferncabrera/boldermade` is a public repository.** Today that
+means every draft piece, unpublished price and unsigned policy is readable by
+anyone, and so is every sale (as a "Sold:" commit). Once Samantha uploads from
+her phone it also means each original photograph — with whatever location data
+the phone recorded — is public from the moment she saves, and stays in history
+after the workflow has stripped the working copy. None of the 79 photos there
+now carries location data (checked). **Make the repository private before she
+starts uploading.** It is free, the editor and the workflow work the same way,
+and it fixes this whether photos live in git or not.
+
 ### What is still unproven
 
 Stated plainly, because the September plan was too confident about things it
@@ -62,12 +112,18 @@ had not run:
 5. **The stock commit from a deployed Worker** to GitHub has not run. The file
    edit is unit-tested; the two API calls around it are not.
 
+6. **Several full-size phone photos in one Save** through the deployed editor.
+   Each Save is one GitHub API request carrying the files; a very large one may
+   be refused. Local mode has no such limit. Try it on staging with real
+   photos before telling Samantha it is fine.
+
 None of these can be closed without the accounts in [ACCOUNTS.md](ACCOUNTS.md).
 All of them can be closed on staging, with test keys, before anything public
 changes.
 
 ### Still needed from you or Samantha
 
+- **Make the repository private** (above) — or decide deliberately to leave it public
 - Stripe account (hers) and a test key; Cloudflare zone; Resend; the editor's GitHub App
 - Real shipping zones and rates
 - Lead time for made-to-order rings

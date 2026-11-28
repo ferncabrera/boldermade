@@ -44,7 +44,9 @@ email from GitHub saying a "run failed". Forward it to Fern.
    Switch to **Published** when you're ready.
 4. **Collections** — tick any it belongs to. Optional.
 5. **Photos** — press **Add**, then **Choose file**. Straight from your phone
-   is fine; the site makes the smaller versions itself.
+   is fine; the site makes the smaller versions itself. If your phone offers a
+   size when you pick the photo, **Large** is plenty. Add a few photos, Save,
+   then add the rest — a Save carrying many full-size photos can be slow.
    - The **first photo** is the one shown in the shop. Drag to reorder.
    - **Describe this photo** — say what's in it to someone who can't see it:
      *"Chunky silver ring with a green boulder opal, worn on an index finger."*

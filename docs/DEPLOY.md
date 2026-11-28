@@ -69,6 +69,11 @@ deploy with a notice.
 
 Do these once, in order. The domain must already be active on Cloudflare.
 
+**0. Make the repository private** (GitHub → Settings → General → Danger Zone
+→ Change visibility). It is public today, so drafts, unpublished prices and —
+once Samantha uploads from her phone — original photos with their location data
+are readable by anyone. Nothing else in this guide changes when it is private.
+
 **1. Repository secrets.** Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 **2. Staging's own sold-out store.**
