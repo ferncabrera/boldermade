@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatPrice, formatPriceShort } from '../../src/lib/money.ts';
 import { escapeHtml, safeJson } from '../../src/lib/html.ts';
 import { isStandardSize } from '../../src/lib/sizes.ts';
-import { paragraphs } from '../../src/lib/text.ts';
+import { paragraphs, renderInline } from '../../src/lib/text.ts';
 
 describe('money', () => {
   it('formats integer cents as CAD', () => {
@@ -43,5 +43,32 @@ describe('paragraphs', () => {
     expect(paragraphs('one\n\ntwo\n \nthree')).toEqual(['one', 'two', 'three']);
     expect(paragraphs('')).toEqual([]);
     expect(paragraphs(null)).toEqual([]);
+  });
+});
+
+describe('notices and one-line notes', () => {
+  it('turns [label](address) into a link and leaves the rest as text', () => {
+    expect(renderInline('Paused. [Ask me](/contact?quote=US) for a quote.')).toBe(
+      'Paused. <a href="/contact?quote=US">Ask me</a> for a quote.'
+    );
+    expect(renderInline('See [why](https://www.canada.ca/x).')).toBe(
+      'See <a href="https://www.canada.ca/x" rel="noopener">why</a>.'
+    );
+  });
+
+  it('escapes everything that is not a link', () => {
+    expect(renderInline('<b>50% off</b> & more')).toBe('&lt;b&gt;50% off&lt;/b&gt; &amp; more');
+  });
+
+  it('will not make a link out of anything but a web or site address', () => {
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//evil.example/x']) {
+      expect(renderInline(`[click](${bad})`)).not.toContain('<a');
+    }
+    expect(renderInline('[x](https://a.example/"onmouseover="y)')).not.toContain('"onmouseover');
+  });
+
+  it('copes with nothing', () => {
+    expect(renderInline('')).toBe('');
+    expect(renderInline(null)).toBe('');
   });
 });

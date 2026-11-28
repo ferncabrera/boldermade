@@ -1,5 +1,6 @@
 ---
 import CartButton from './CartButton.astro';
+import NoticeBar from './NoticeBar.astro';
 import { getSite } from '../lib/content.ts';
 import { thumbnail } from '../lib/assets.ts';
 
@@ -15,7 +16,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const isActive = (href: string) => path === href || path.startsWith(href + '/');
 ---
 
-{site.announcement && <p class="announce">{site.announcement}</p>}
+<NoticeBar notices={site.notices} />
 
 <header class="header">
   <div class="header__inner container container--wide">
@@ -41,15 +42,6 @@ const isActive = (href: string) => path === href || path.startsWith(href + '/');
 </header>
 
 <style>
-  .announce {
-    margin: 0;
-    padding: var(--s-2) var(--s-gutter);
-    background: var(--c-action-bg);
-    color: var(--c-action-fg);
-    font-size: var(--t-sm);
-    text-align: center;
-  }
-
   .header {
     position: sticky;
     top: 0;

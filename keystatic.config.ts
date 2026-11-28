@@ -214,10 +214,18 @@ export default config({
         instagramUrl: fields.url({ label: 'Instagram link' }),
         instagramHandle: fields.text({ label: 'Instagram handle', description: 'e.g. @boldermade' }),
         tiktokUrl: fields.url({ label: 'TikTok link' }),
-        announcement: fields.text({
-          label: 'Announcement bar',
-          description: 'A line across the top of every page. Leave blank to hide it.',
-        }),
+        notices: fields.array(
+          fields.text({
+            label: 'Notice',
+            description: 'A link is written [like this](https://example.com) or [like this](/contact).',
+            multiline: true,
+          }),
+          {
+            label: 'Notices across the top of every page',
+            description: 'Each is one line in the bar above the header. Remove them all to hide the bar.',
+            itemLabel: (p) => p.value ?? '',
+          }
+        ),
       },
     }),
 
@@ -312,6 +320,29 @@ export default config({
       schema: {
         draft: draftFlag,
         lede: fields.text({ label: 'Opening line', multiline: true }),
+        // The policy in one line, shown where the decision to buy is made. They
+        // are fields rather than template text so that changing the policy and
+        // changing what the shop says about it happen in the same place.
+        noteOneOff: fields.text({
+          label: 'One line on ready-made pieces',
+          description: 'Shown on the page of every one-of-a-kind piece. Blank hides it.',
+          multiline: true,
+        }),
+        noteMadeToOrder: fields.text({
+          label: 'One line on made-to-order pieces',
+          description: 'Shown on the page of every made-to-order piece. Blank hides it.',
+          multiline: true,
+        }),
+        noteSale: fields.text({
+          label: 'One line on sale pieces',
+          description: 'Shown instead of the two above while a piece is on sale. Blank hides it.',
+          multiline: true,
+        }),
+        checkoutNote: fields.text({
+          label: 'One line on the payment page',
+          description: 'Shown beside the Pay button. Blank hides it.',
+          multiline: true,
+        }),
         ...seo,
         body: fields.markdoc({ label: 'Text' }),
       },
@@ -334,25 +365,65 @@ export default config({
       path: 'content/settings/shipping',
       schema: {
         provisional: fields.checkbox({
-          label: 'These rates are still provisional',
-          description: 'Tick while the rates are placeholders. Shows a banner on the shipping page.',
+          label: 'These options are not final yet',
+          description: 'Tick while anything here is still a placeholder. Shows a note on the shipping page.',
           defaultValue: true,
         }),
-        zones: fields.array(
+        options: fields.array(
           fields.object({
-            label: fields.text({ label: 'Zone name', validation: { isRequired: true } }),
+            label: fields.text({
+              label: 'Name',
+              description: 'What the customer sees, e.g. Canada-wide, tracked',
+              validation: { isRequired: true },
+            }),
             countries: fields.array(fields.text({ label: 'Country code' }), {
-              label: 'Countries (2-letter codes, e.g. CA, US, GB)',
+              label: 'Countries (2-letter codes, e.g. CA, GB, AU)',
               itemLabel: (p) => p.value ?? '',
             }),
-            rate: cents('Rate (cents)', 'e.g. 1500 = $15.00'),
-            minDays: fields.integer({ label: 'Fastest (business days)', validation: { isRequired: true, min: 1 } }),
-            maxDays: fields.integer({ label: 'Slowest (business days)', validation: { isRequired: true, min: 1 } }),
+            regions: fields.array(fields.text({ label: 'Province code' }), {
+              label: 'Only these provinces (e.g. ON). Leave empty for the whole country',
+              itemLabel: (p) => p.value ?? '',
+            }),
+            perOrder: fields.integer({
+              label: 'Price per order (cents)',
+              description: 'e.g. 2000 = $20.00. 0 is free.',
+              validation: { isRequired: true, min: 0 },
+            }),
+            perItem: fields.integer({
+              label: 'Extra for each item (cents)',
+              description: 'Usually 0.',
+              defaultValue: 0,
+              validation: { isRequired: true, min: 0 },
+            }),
+            pickup: fields.checkbox({ label: 'This is a pick-up, not a delivery', defaultValue: false }),
+            note: fields.text({
+              label: 'Note to the customer',
+              description: 'Optional. Shown in the cart and on the payment page when they choose this.',
+            }),
           }),
           {
-            label: 'Zones',
-            itemLabel: (p) => `${p.fields.label.value} — $${(p.fields.rate.value ?? 0) / 100}`,
+            label: 'Shipping options',
+            itemLabel: (p) => `${p.fields.label.value} — $${(p.fields.perOrder.value ?? 0) / 100}`,
             validation: { length: { min: 1 } },
+          }
+        ),
+        byQuote: fields.array(
+          fields.object({
+            countries: fields.array(fields.text({ label: 'Country code' }), {
+              label: 'Countries (2-letter codes)',
+              itemLabel: (p) => p.value ?? '',
+            }),
+            note: fields.text({
+              label: 'What to tell the customer',
+              multiline: true,
+              validation: { isRequired: true },
+            }),
+          }),
+          {
+            label: 'Places I ship to by quote only',
+            description:
+              'Customers there cannot check out. The cart shows them your note and a button to ask you for a shipping price.',
+            itemLabel: (p) => p.fields.countries.elements.map((e) => e.value).join(', '),
           }
         ),
       },

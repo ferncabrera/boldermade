@@ -33,8 +33,8 @@ npm run dev        # http://localhost:4321   visual editor at /keystatic (dev on
 No accounts or keys are needed. Photos are in the repository.
 
 ```bash
-npm test           # 53 unit tests: pricing, shipping zones, stock edits, content rules
-npm run test:e2e   # builds, then 77 browser tests against the real Worker
+npm test           # 71 unit tests: pricing, shipping options, stock edits, content rules
+npm run test:e2e   # builds, then 85 browser tests against the real Worker
 ```
 
 ## How it fits together

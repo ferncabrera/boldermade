@@ -6,7 +6,7 @@ import Price from '../../../components/Price.astro';
 import Badge from '../../../components/Badge.astro';
 import ProductGrid from '../../../components/ProductGrid.astro';
 import { getPublishedProducts, type Product } from '../../../lib/catalog.ts';
-import { paragraphs } from '../../../lib/content.ts';
+import { getReturnNotes, paragraphs, renderInline } from '../../../lib/content.ts';
 import { socialImage } from '../../../lib/assets.ts';
 import { breadcrumbLd, productLd, canonical } from '../../../lib/seo.ts';
 
@@ -41,6 +41,16 @@ const jsonLd = [
   ]),
   productLd(product, shareImages),
 ];
+
+// Which line of the returns policy applies to this piece.
+const returnNotes = await getReturnNotes();
+const returnsNote = product.soldOut
+  ? ''
+  : cheapest.onSale && returnNotes.sale
+    ? returnNotes.sale
+    : product.madeToOrder
+      ? returnNotes.madeToOrder
+      : returnNotes.oneOff;
 
 const sizeLabel =
   product.sizing === 'fixed' && product.fixedSize
@@ -96,7 +106,8 @@ const sizeLabel =
           {product.leadTime && <div><dt>Lead time</dt><dd>{product.leadTime}</dd></div>}
           {product.stone && <div><dt>Stone</dt><dd>{product.stone}</dd></div>}
           {product.materials.length > 0 && <div><dt>Materials</dt><dd>{product.materials.join(', ')}</dd></div>}
-          <div><dt>Shipping</dt><dd>Worldwide. <a href="/policies/shipping">Rates and timing</a></dd></div>
+          <div><dt>Shipping</dt><dd><a href="/policies/shipping">Where I ship, and what it costs</a></dd></div>
+          {returnsNote && <div><dt>Returns</dt><dd set:html={renderInline(returnsNote)} /></div>}
         </dl>
 
         {product.care && (

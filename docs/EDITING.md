@@ -78,13 +78,26 @@ name like "Custom ring — Debbie", and send the link. It works from your phone.
 the Stripe app on your phone for a ping when something sells. Stripe emails the
 customer their receipt.
 
-**Shipping.** Customers choose their country in the cart and pay that zone's
-rate. A country that isn't in any zone can't check out — ask Claude to add it.
-The rates there now are placeholders; give Claude your real ones.
+**Shipping.** Your shipping options are the ones you had on Squarespace:
+customers choose their country (and province, in Canada), see the options for
+where they live, and pick one. Ask Claude to change a price, add a country to an
+option, or add a new option. A country that isn't covered can't check out.
 
-**Policies and the sizing page** still carry a "not signed off yet" note. Read
-them, tell Claude what to change, and say "these are approved" when you're
-happy.
+**Countries you ship to by quote.** The United States is set up this way while
+shipping there is paused: the cart won't take the order, shows your note, and
+gives the customer a button that writes you an email listing what they want.
+You reply with a price and a Stripe payment link. To pause or un-pause a
+country, just say so.
+
+**The bar across the top.** "Add a notice that says…" puts a line across the
+top of every page; it can include a link. "Take the notice down" removes it.
+
+**Policies.** The returns, shipping and privacy pages and the sizing guide are
+yours to reword: "change the returns window to 30 days", "sale pieces can be
+returned for store credit". The returns policy also has a one-line version that
+shows on every product page and beside the Pay button — Claude changes those to
+match. The pages carry a "not signed off yet" note until you say "these are
+approved".
 
 ---
 

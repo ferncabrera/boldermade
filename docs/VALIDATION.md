@@ -30,9 +30,9 @@ npm run test:all
 | You should see | Meaning |
 |---|---|
 | `tsc` prints nothing | Types are sound |
-| `Tests  53 passed` | Pricing, shipping zones, stock edits and the content rules behave |
+| `Tests  71 passed` | Pricing, shipping options, stock edits and the content rules behave |
 | `removed … unused original photos` in the build output | Only resized photos are deployed |
-| `77 passed` | Cart, forms, webhook, every page and every old address work on the real Workers runtime |
+| `85 passed` | Cart, forms, webhook, every page and every old address work on the real Workers runtime |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
 
@@ -67,10 +67,17 @@ notes on the customs page, the header on one line.
 1. On **bolder bird**, press *Add to cart* without choosing a size → it asks for one.
 2. Choose the largest size, add → the drawer opens with that size's price.
 3. On **alien ring**, add → its **+** is disabled: there is only one.
-4. **Shipping to** → choose Canada, then United States, then Australia. Shipping
-   and total change each time ($15 / $25 / $35 — placeholder rates).
-5. Reload the page → the cart and the country are remembered.
-6. Press *Checkout* → "Payments are not configured yet." Correct, without a key.
+4. **Shipping to** → choose **Australia**: one option, $40, already chosen.
+5. Choose **Canada** → a **Province** list appears and nothing is priced until
+   you pick one. Pick **Ontario**: four delivery options, from free pick-up to
+   $20 tracked. "Ontario delivery (tracked)" is $10 plus $5 an item. Pick
+   **British Columbia** instead and only "Canada-wide, tracked" remains.
+6. Choose **United States — by quote**: no total and no Checkout button, only
+   Samantha's note and *Ask for a shipping quote*. Press it → the contact form
+   opens with the request already written, listing what is in the cart.
+7. Reload the page → the cart, the country and the option are remembered.
+8. Back on Canada with an option chosen, press *Checkout* → "Payments are not
+   configured yet." Correct, without a key.
 
 ---
 
@@ -89,8 +96,8 @@ in dev and writes straight to the files in your checkout.
    `git status` shows a new file under `src/assets/products/alien-ring/images/`
    and the product page shows it at once. Undo with
    `git checkout content/ && git clean -fd src/assets/`.
-3. **Site → Site details → Announcement bar.** Type something, Save: a bar
-   appears on every page.
+3. **Site → Site details → Notices.** Add one, Save: it appears in the bar
+   across the top of every page. `[words](/contact)` in a notice becomes a link.
 
 **By hand, and the safety net.** Open `content/products/alien-ring.mdoc` and
 change `price: 28500` to `price: 285`, then:
@@ -186,16 +193,22 @@ stripe listen --api-key "$(grep '^STRIPE_SECRET_KEY=' .dev.vars | cut -d= -f2-)"
 npm run dev:worker
 ```
 
-1. Add **alien ring** to the cart, choose **Canada**, press *Checkout*.
-   → Stripe's page: alien ring $285.00, "Shipping — Canada" $15.00, total
-   $300.00 CAD. The country field offers Canada only.
+1. Add **alien ring** to the cart, choose **Canada**, **Ontario**, then
+   **Canada-wide, tracked**, and press *Checkout*.
+   → Stripe's page: alien ring $285.00, "Canada-wide, tracked" $20.00, total
+   $305.00 CAD. The country field offers Canada only, and the returns line sits
+   beside the Pay button.
 2. Pay with `4242 4242 4242 4242`, any future date, any CVC.
    → You land on "Thank you"; the cart is empty.
 3. In the `stripe listen` terminal: `checkout.session.completed` → **200**.
 4. Try to buy alien ring again → **"alien ring has just sold."**
-5. Go back, choose **United States** with bolder bird in the cart →
-   $25 shipping and a US-only address form.
-6. Start a checkout for a one-off piece and abandon it. In the Stripe dashboard
+5. Go back, put bolder bird in the cart and choose **Local pick-up** → Stripe
+   asks for no address and adds no shipping; the pick-up note is beside the Pay
+   button, and the order email says no address was taken.
+6. Choose **Ontario delivery (untracked)** and, on Stripe's page, enter an
+   address in another province → it goes through (Stripe can only restrict by
+   country), and the order email carries a ⚠ line saying so.
+7. Start a checkout for a one-off piece and abandon it. In the Stripe dashboard
    the session expires after 31 minutes, not 24 hours.
 
 To reset: delete `.wrangler/state/` (your local sold flags).

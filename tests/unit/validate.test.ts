@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validatePieces, validateShipping, type RawPiece, type RawZone } from '../../src/lib/validate.ts';
+import { validatePieces, validateShipping, type RawPiece, type RawShippingOption } from '../../src/lib/validate.ts';
 
 const piece = (over: Partial<RawPiece> = {}): RawPiece => ({
   slug: 'alien-ring',
@@ -106,19 +106,51 @@ describe('drafts', () => {
 });
 
 describe('shipping', () => {
-  const zone = (over: Partial<RawZone> = {}): RawZone => ({ label: 'Canada', countries: ['CA'], rate: 1500, minDays: 3, maxDays: 8, ...over });
+  const opt = (over: Partial<RawShippingOption> = {}): RawShippingOption => ({
+    label: 'Canada-wide, tracked', countries: ['CA'], regions: [], perOrder: 2000, perItem: 0, ...over,
+  });
+  const check = (options: RawShippingOption[], byQuote: { countries?: string[]; note?: string }[] = []) =>
+    validateShipping({ options, byQuote });
 
-  it('passes a normal set of zones', () => {
-    expect(validateShipping([zone(), zone({ label: 'United States', countries: ['US'], rate: 2500 })])).toEqual([]);
-    expect(validateShipping([zone({ rate: 0 })])).toEqual([]); // free shipping is allowed
+  it('passes a realistic set of options', () => {
+    expect(
+      check(
+        [
+          opt({ label: 'Local pick-up', regions: ['ON'], perOrder: 0 }),
+          opt(),
+          opt({ label: 'Ontario delivery (tracked)', regions: ['ON'], perOrder: 1000, perItem: 500 }),
+          opt({ label: 'Tracked International', countries: ['GB', 'IE'], perOrder: 3500 }),
+          opt({ label: 'Tracked International', countries: ['NO'], perOrder: 3500 }), // same name, different place: fine
+        ],
+        [{ countries: ['US'], note: 'Ask me for a quote.' }]
+      )
+    ).toEqual([]);
   });
 
-  it('catches the problems that would stop a checkout or charge the wrong rate', () => {
-    expect(validateShipping([])[0]).toContain('no zones');
-    expect(validateShipping([zone({ rate: 15.5 })])[0]).toContain('whole cents');
-    expect(validateShipping([zone({ countries: [] })])[0]).toContain('no countries');
-    expect(validateShipping([zone({ countries: ['Canada'] })])[0]).toContain('two capital letters');
-    expect(validateShipping([zone({ minDays: 9, maxDays: 3 })])[0]).toContain('delivery estimate');
-    expect(validateShipping([zone(), zone({ label: 'North America', countries: ['US', 'CA'] })])[0]).toContain('only have one rate');
+  it('catches the problems that would stop a checkout or charge the wrong amount', () => {
+    expect(check([])[0]).toContain('no shipping options');
+    expect(check([opt({ perOrder: 20.5 })])[0]).toContain('whole cents');
+    expect(check([opt({ perItem: -1 })])[0]).toContain('per-item');
+    expect(check([opt({ countries: [] })])[0]).toContain('no countries');
+    expect(check([opt({ countries: ['Canada'] })])[0]).toContain('two capital letters');
+    expect(check([opt({ label: '' })])[0]).toContain('no name');
+  });
+
+  it('only allows provinces on an option for Canada alone, and only real ones', () => {
+    expect(check([opt({ countries: ['GB'], regions: ['ON'] })])[0]).toContain('Canada alone');
+    expect(check([opt({ countries: ['CA', 'GB'], regions: ['ON'] })])[0]).toContain('Canada alone');
+    expect(check([opt({ regions: ['Ontario'] })])[0]).toContain('two-letter code');
+  });
+
+  it('refuses two options with one name that a customer could be offered together', () => {
+    expect(check([opt(), opt({ perOrder: 2500 })])[0]).toContain('both called');
+    expect(check([opt({ regions: ['ON'] }), opt()])[0]).toContain('both called'); // Ontario is inside Canada
+    expect(check([opt({ regions: ['ON'] }), opt({ regions: ['BC'] })])).toEqual([]);
+  });
+
+  it('keeps "by quote" countries separate, and requires the note', () => {
+    expect(check([opt()], [{ countries: ['CA'], note: 'x' }])[0]).toContain('can only be one');
+    expect(check([opt()], [{ countries: ['US'], note: '' }])[0]).toContain('no note');
+    expect(check([opt()], [{ countries: [], note: 'x' }])[0]).toContain('no countries');
   });
 });

@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import catalog from '../src/generated/catalog.json' with { type: 'json' };
+import site from '../src/generated/site.json' with { type: 'json' };
 import type { CatalogEntry } from '../src/lib/catalog.ts';
 import { planCheckout, soldKey } from '../src/lib/checkout.ts';
 import { SHIPPING } from '../src/lib/shipping.ts';
@@ -31,6 +32,7 @@ export async function checkout(request: Request, env: Env): Promise<Response> {
     shipping: SHIPPING,
     origin: new URL(request.url).origin,
     now: Math.floor(Date.now() / 1000),
+    checkoutNote: site.checkoutNote,
   });
   if (!plan.ok) return json({ error: plan.error }, plan.status);
 

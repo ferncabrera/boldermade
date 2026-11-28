@@ -36,6 +36,19 @@ test.describe('every page', () => {
   }
 });
 
+test.describe('the notice bar', () => {
+  test('shows each notice on every page, with its links as links', async ({ page }) => {
+    await page.goto('/shop');
+    const bar = page.locator('.notices');
+    test.skip((await bar.count()) === 0, 'no notices are set');
+    await expect(bar).toBeVisible();
+    await expect(bar).not.toContainText(']('); // no link syntax left showing
+    for (const link of await bar.locator('a').all()) {
+      expect(await link.getAttribute('href')).toMatch(/^(https?:\/\/|\/|mailto:)/);
+    }
+  });
+});
+
 test.describe('search engines', () => {
   test('robots.txt allows the shop and points at the sitemap', async ({ request }) => {
     const body = await (await request.get('/robots.txt')).text();

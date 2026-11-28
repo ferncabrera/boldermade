@@ -2,9 +2,10 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import Stripe from 'stripe';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { catalog, oneOff, sold, zones } from './fixtures.ts';
+import { byQuote, catalog, multi, oneOff, simple, sold } from './fixtures.ts';
 
-const country = zones[0]!.countries[0]!;
+/** A destination with one way to ship, so a cart needs nothing more than the country. */
+const country = simple!.country;
 const post = (request: APIRequestContext, path: string, data: unknown, headers: Record<string, string> = {}) =>
   request.post(path, { data, headers, maxRedirects: 0 });
 
@@ -23,6 +24,23 @@ test.describe('POST /api/checkout refuses a bad cart before it reaches Stripe', 
       expect((await res.json()).error).toBeTruthy();
     });
   }
+
+  test('a country she ships to by quote is refused with her note, not a price', async ({ request }) => {
+    test.skip(!byQuote, 'no by-quote country configured');
+    const res = await post(request, '/api/checkout', { items: [{ slug: catalog[0]!.slug, size: '', qty: 1 }], country: byQuote!.countries[0] });
+    expect(res.status()).toBe(400);
+    expect((await res.json()).error).toBe(byQuote!.note);
+  });
+
+  test('a destination with several options needs one chosen, and only one it is entitled to', async ({ request }) => {
+    test.skip(!multi, 'no destination with several options');
+    const cart = { items: [{ slug: catalog[0]!.slug, size: '', qty: 1 }], country: multi!.country, region: multi!.region };
+    expect((await (await post(request, '/api/checkout', cart)).json()).error).toMatch(/delivery option/i);
+    expect((await (await post(request, '/api/checkout', { ...cart, shipping: 'Not a real option' })).json()).error).toMatch(/delivery option/i);
+    if (multi!.region) {
+      expect((await (await post(request, '/api/checkout', { ...cart, region: '' })).json()).error).toMatch(/province/i);
+    }
+  });
 
   test('a sold piece', async ({ request }) => {
     test.skip(!sold, 'nothing in the catalogue has sold');
@@ -182,6 +200,7 @@ test.describe('the forms in the browser', () => {
     await form.locator('[name="firstName"]').fill('Ada');
     await form.locator('[name="email"]').fill('ada@example.com');
     await form.locator('[name="size"]').fill('7');
+    await form.locator('[name="country"]').selectOption({ label: 'Canada' });
     await form.locator('[name="metals"]').first().check();
     await form.locator('[name="idea"]').fill('Chunky, with an opal');
     await form.locator('[name="heard"]').selectOption({ index: 1 });
@@ -198,11 +217,50 @@ test.describe('the forms in the browser', () => {
     await form.locator('button[type="submit"]').click();
     await expect(form.locator('[data-form-status]')).toBeVisible();
 
-    expect(sent).toMatchObject({ kind: 'custom', firstName: 'Ada', email: 'ada@example.com', size: '7', idea: 'Chunky, with an opal' });
+    expect(sent).toMatchObject({ kind: 'custom', firstName: 'Ada', email: 'ada@example.com', size: '7', country: 'Canada', idea: 'Chunky, with an opal' });
     expect(sent.metals).toHaveLength(1);
     expect(sent.attachments).toHaveLength(1);
     expect(sent.attachments[0].filename).toBe('sketch.jpg');
     expect(sent.attachments[0].content.startsWith('/9j/')).toBe(true); // JPEG
     expect(sent.attachments[0].content.length).toBeLessThan(1_100_000);
+  });
+
+  test('a custom request to a by-quote country must accept quoted shipping first', async ({ page, request }) => {
+    test.skip(!byQuote, 'no by-quote country configured');
+    const place = new Intl.DisplayNames(['en'], { type: 'region' }).of(byQuote!.countries[0]!)!;
+    let sent: any;
+    await page.route('**/api/contact', async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ json: { ok: true } });
+    });
+    await page.goto('/custom-work');
+    const form = page.locator('form[data-kind="custom"]');
+    await form.locator('[name="firstName"]').fill('Ada');
+    await form.locator('[name="email"]').fill('ada@example.com');
+    await form.locator('[name="size"]').fill('7');
+    await form.locator('[name="metals"]').first().check();
+    await form.locator('[name="idea"]').fill('Chunky, with an opal');
+    await form.locator('[name="heard"]').selectOption({ index: 1 });
+
+    // Her note appears with the tick box only for that country.
+    await expect(form.locator('[data-quote-ack]')).toBeHidden();
+    await form.locator('[name="country"]').selectOption({ label: place });
+    await expect(form.locator('[data-quote-ack-note]')).toHaveText(byQuote!.note);
+
+    await form.locator('button[type="submit"]').click();
+    expect(sent).toBeUndefined(); // not sent without the tick
+
+    await form.locator('[name="shippingOk"]').check();
+    await form.locator('button[type="submit"]').click();
+    await expect(form.locator('[data-form-status]')).toBeVisible();
+    expect(sent).toMatchObject({ country: place, shippingOk: 'yes' });
+
+    // The server holds the same line for anyone who skips the form.
+    const direct = await request.post('/api/contact', {
+      data: { kind: 'custom', email: 'a@example.com', firstName: 'A', size: '7', idea: 'x', heard: 'Instagram', metals: ['Gold'], country: place },
+      headers: { 'cf-connecting-ip': '198.51.100.77' },
+    });
+    expect(direct.status()).toBe(400);
+    expect((await direct.json()).error).toMatch(/quoted shipping/);
   });
 });

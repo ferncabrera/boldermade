@@ -1,5 +1,6 @@
 import site from '../src/generated/site.json' with { type: 'json' };
 import { METALS, SOURCES } from '../src/lib/contact.ts';
+import { SHIPPING } from '../src/lib/shipping.ts';
 import type { Env } from './env.ts';
 import { json } from './http.ts';
 
@@ -17,7 +18,7 @@ import { json } from './http.ts';
 const MAX_BODY_BYTES = 3_500_000;
 const MAX_ATTACHMENTS = 3;
 const MAX_ATTACHMENT_B64 = 1_100_000; // ~800 kB of JPEG — the browser resizes to well under this
-const LIMITS = { firstName: 80, lastName: 80, email: 200, size: 40, idea: 4000, heard: 60, message: 4000 } as const;
+const LIMITS = { firstName: 80, lastName: 80, email: 200, size: 40, country: 60, idea: 4000, heard: 60, message: 4000 } as const;
 
 async function turnstileOk(secret: string, token: unknown, ip: string | null): Promise<boolean> {
   if (typeof token !== 'string' || !token) return false;
@@ -76,6 +77,7 @@ export async function contact(request: Request, env: Env): Promise<Response> {
     const size = text('size');
     const idea = text('idea');
     const heard = text('heard');
+    const country = text('country');
     const metals = Array.isArray(data.metals)
       ? data.metals.filter((m): m is string => typeof m === 'string' && (METALS as readonly string[]).includes(m))
       : [];
@@ -85,6 +87,15 @@ export async function contact(request: Request, env: Env): Promise<Response> {
     }
     if (!(SOURCES as readonly string[]).includes(heard)) {
       return json({ error: 'Please choose how you heard about bolder.' }, 400);
+    }
+
+    // Somewhere she ships by quote only: the customer must have accepted that,
+    // so Samantha does not have to ask before deciding whether to take it on.
+    const names = new Intl.DisplayNames(['en'], { type: 'region' });
+    const byQuote = SHIPPING.byQuote.some((q) => q.countries.some((code) => names.of(code) === country));
+    const accepted = data.shippingOk === 'yes';
+    if (byQuote && !accepted) {
+      return json({ error: 'Please tick the box to say you’re happy with quoted shipping.' }, 400);
     }
 
     if (Array.isArray(data.attachments)) {
@@ -108,6 +119,7 @@ export async function contact(request: Request, env: Env): Promise<Response> {
       `Name:        ${name}`,
       `Email:       ${email}`,
       `Ring size:   ${size}`,
+      `Ships to:    ${country || 'not given'}${byQuote ? ' — BY QUOTE; has agreed to pay quoted shipping' : ''}`,
       `Metal:       ${metals.join(', ')}`,
       `Heard via:   ${heard}`,
       `Pictures:    ${attachments.length ? `${attachments.length} attached` : 'none'}`,

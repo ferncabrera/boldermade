@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import catalog from '../src/generated/catalog.json' with { type: 'json' };
 import { soldKey } from '../src/lib/checkout.ts';
 import { readFile, writeFile, type RepoRef } from '../src/lib/github.ts';
+import { SHIPPING, REGIONS } from '../src/lib/shipping.ts';
 import { recordSale } from '../src/lib/stock.ts';
 import type { Env } from './env.ts';
 
@@ -58,7 +59,11 @@ export async function webhook(request: Request, env: Env): Promise<Response> {
     return new Response('invalid signature', { status: 400 });
   }
 
-  if (event.type !== 'checkout.session.completed') return new Response('ignored', { status: 200 });
+  // `completed` is the usual one. `async_payment_succeeded` follows it, days
+  // later, for the few payment methods that do not settle on the spot.
+  const paidNow = event.type === 'checkout.session.completed';
+  const paidLater = event.type === 'checkout.session.async_payment_succeeded';
+  if (!paidNow && !paidLater) return new Response('ignored', { status: 200 });
 
   // Stripe retries a delivery it did not see a 2xx for, and may send the same
   // event twice. Without this, a retry would lower the stock a second time.
@@ -67,8 +72,7 @@ export async function webhook(request: Request, env: Env): Promise<Response> {
 
   const session = event.data.object as Stripe.Checkout.Session;
 
-  // `completed` also fires for payment methods that settle later. Nothing is
-  // sold until the money has arrived.
+  // Nothing is sold until the money has arrived.
   if (session.payment_status !== 'paid') return new Response('awaiting payment', { status: 200 });
 
   // "slug|size|qty" per line, written when the session was created.
@@ -125,6 +129,31 @@ function findScarce(line: Line): { title: string; variantIndex: number } | null 
   return variant && variant.stock != null ? { title: product.title, variantIndex } : null;
 }
 
+/**
+ * The delivery option the customer chose, and anything Samantha should check.
+ *
+ * Stripe can restrict an address to a country but not to a province, so an
+ * "Ontario only" rate can be paid for with an address elsewhere. That cannot
+ * be prevented here; it can be pointed out before she ships.
+ */
+function describeDelivery(metadata: Record<string, string>, addressState: string): { label: string; warnings: string[] } {
+  const label = metadata.shipping ?? '';
+  const country = metadata.country ?? '';
+  const option = SHIPPING.options.find((o) => o.label === label && o.countries.includes(country));
+  const warnings: string[] = [];
+
+  if (option?.regions.length && !option.pickup && addressState) {
+    const names = REGIONS[country] ?? {};
+    const state = addressState.trim().toUpperCase();
+    const matches = option.regions.some((code) => state === code || state === (names[code] ?? '').toUpperCase());
+    if (!matches) {
+      const where = option.regions.map((code) => names[code] ?? code).join(', ');
+      warnings.push(`This rate is for ${where} only, but the address is in ${addressState}. Check before shipping.`);
+    }
+  }
+  return { label, warnings };
+}
+
 async function notifyOwner(
   env: Env,
   session: Stripe.Checkout.Session,
@@ -140,6 +169,8 @@ async function notifyOwner(
   const money = (c: number | null | undefined) => (c == null ? '—' : `$${(c / 100).toFixed(2)}`);
   const titleOf = (slug: string) => catalog.find((p) => p.slug === slug)?.title ?? slug;
 
+  const delivery = describeDelivery(session.metadata ?? {}, addr?.state ?? '');
+
   const stockNotes = outcomes.map((o) =>
     o.result === 'committed'
       ? `  ${o.title}: marked sold on the site automatically (${o.left} left).`
@@ -153,12 +184,19 @@ async function notifyOwner(
     '',
     `Customer: ${session.customer_details?.name ?? '—'} <${session.customer_details?.email ?? '—'}>`,
     '',
-    'Ship to:',
-    `  ${ship?.name ?? ''}`,
-    `  ${addr?.line1 ?? ''}`,
-    ...(addr?.line2 ? [`  ${addr.line2}`] : []),
-    `  ${addr?.city ?? ''} ${addr?.state ?? ''} ${addr?.postal_code ?? ''}`,
-    `  ${addr?.country ?? ''}`,
+    `Delivery: ${delivery.label || '—'}`,
+    ...delivery.warnings.map((w) => `  ⚠ ${w}`),
+    '',
+    ...(addr
+      ? [
+          'Ship to:',
+          `  ${ship?.name ?? ''}`,
+          `  ${addr.line1 ?? ''}`,
+          ...(addr.line2 ? [`  ${addr.line2}`] : []),
+          `  ${addr.city ?? ''} ${addr.state ?? ''} ${addr.postal_code ?? ''}`,
+          `  ${addr.country ?? ''}`,
+        ]
+      : ['No address was taken (pick-up). Email the customer to arrange it.']),
     ...(stockNotes.length ? ['', 'Stock:', ...stockNotes] : []),
     '',
     `Stripe: https://dashboard.stripe.com/payments/${session.payment_intent}`,
