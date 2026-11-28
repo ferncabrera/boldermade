@@ -22,8 +22,8 @@ Everything on this page that can be done before a deploy is done.
 | Staging | Cloudflare Access application "bolder staging" already guards `staging.boldermade.ca`; KV namespace created and in `wrangler.toml` |
 | Search | Google Search Console domain property verified under Samantha's Google account, sitemap submitted; Bing imported |
 
-Still open, in order: the first staging deploy, then staging secrets and a
-sandbox webhook endpoint ([DEPLOY.md](DEPLOY.md)); Stripe branding and whether
+Still open, in order: staging secrets and a sandbox webhook endpoint
+([DEPLOY.md](DEPLOY.md)) — staging itself is deployed; Stripe branding and whether
 Samantha's home address and phone stay customer-facing in Stripe's public
 details (hers to decide); live keys on cutover day.
 

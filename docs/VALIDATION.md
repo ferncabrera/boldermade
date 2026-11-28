@@ -30,9 +30,9 @@ npm run test:all
 | You should see | Meaning |
 |---|---|
 | `tsc` prints nothing | Types are sound |
-| `Tests  36 passed` | Pricing, shipping zones and stock edits behave |
-| `removed 79 unused original photos` in the build output | Only resized photos are deployed |
-| `73 passed` | Cart, forms, webhook, every page and every old address work on the real Workers runtime |
+| `Tests  53 passed` | Pricing, shipping zones, stock edits and the content rules behave |
+| `removed … unused original photos` in the build output | Only resized photos are deployed |
+| `77 passed` | Cart, forms, webhook, every page and every old address work on the real Workers runtime |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
 
@@ -74,26 +74,41 @@ notes on the customs page, the header on one line.
 
 ---
 
-## 3. The editor — still `npm run dev`
+## 3. Changing content — still `npm run dev`
 
-Open http://localhost:4321/keystatic. No login in local mode: it writes
-straight to files in the repository.
+Content is files under `content/`. There are three ways to change them, and
+they all end in the same place.
+
+**The form-based editor.** Open http://localhost:4321/keystatic. It exists only
+in dev and writes straight to the files in your checkout.
 
 1. **Shop → Pieces → alien ring.** Change the name, Save. `git diff` shows a
    one-line change in `content/products/alien-ring.mdoc`; the page shows the new
    name on refresh. Undo it with `git checkout content/`.
-2. **Photos → Add → Choose file**, pick any photo from your computer, describe
-   it, Save. `git status` shows a new file under
-   `src/assets/products/alien-ring/images/`; the product page shows it at once.
-   Undo with `git checkout content/ && git clean -fd src/assets/`.
-3. **Pages → Home page.** Change the headline, Save, refresh `/`.
-4. **Site → Site details → Announcement bar.** Type something, Save: a bar
+2. **Photos → Add → Choose file**, pick any photo, describe it, Save.
+   `git status` shows a new file under `src/assets/products/alien-ring/images/`
+   and the product page shows it at once. Undo with
+   `git checkout content/ && git clean -fd src/assets/`.
+3. **Site → Site details → Announcement bar.** Type something, Save: a bar
    appears on every page.
-5. **Shop → Shipping rates.** The three zones and their prices.
 
-What Samantha will use differs in one way: on the deployed site the editor
-signs in with GitHub and each Save is a commit. That path needs the GitHub App
-and has not been run yet ([DEPLOY.md](DEPLOY.md)).
+**By hand, and the safety net.** Open `content/products/alien-ring.mdoc` and
+change `price: 28500` to `price: 285`, then:
+
+```bash
+npm run build:catalog
+#  ✗ 1 problem in the content.
+#    • "alien ring" (content/products/alien-ring.mdoc): the price row is priced
+#      at $2.85. Prices are in cents — if you meant $285.00, enter 28500.
+git checkout content/
+```
+
+The same check runs before every build and publish, so that mistake cannot
+reach the shop whoever makes it.
+
+**By asking Claude** — how Samantha will do it. [EDITING.md](EDITING.md) is her
+guide and `CLAUDE.md` is what the session reads. This has not been tried with
+her yet, and sending a photo that way is the part to try first.
 
 ---
 
@@ -143,7 +158,7 @@ In `dist/`:
 - `shop/p/alien-ring/index.html` has one `<h1>`, a canonical URL with no
   trailing slash, and a `Product` JSON-LD block priced `285` in `CAD`.
 - `sitemap-0.xml` lists the published pieces, the collection and the pages —
-  no drafts, no `/cart`, no `/keystatic`.
+  no drafts, no `/cart`.
 - `_redirects` has one line per old Squarespace address.
 - `_astro/` holds only resized photos (`.webp`, plus `.jpg` copies for link previews and search results) — no original photographs.
 
@@ -197,8 +212,6 @@ email, and the forms on `/custom-work` and `/about` deliver.
 
 | | Why | When |
 |---|---|---|
-| The publish workflow | Runs on GitHub, on `main` or a pull request | First merge or PR |
-| The editor's GitHub login | Needs the GitHub App | Staging |
 | A sale committing the stock change | Needs `GITHUB_TOKEN` on a deployed Worker | Production only, by design |
-| Cloudflare Access, custom domains, real caching | Cloudflare | Staging |
+| Cloudflare Access, real caching, the rate limiter in production | Cloudflare | Staging, now that it is deployed |
 | Email deliverability | Needs the domain verified in Resend | After DNS moves |

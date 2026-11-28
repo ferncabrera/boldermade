@@ -10,29 +10,32 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, editor, checkout, forms, tests | ✅ built; 36 unit + 73 browser tests pass locally |
-| Publish workflow (`.github/workflows/publish.yml`) | ✅ written; **has not run yet** — it starts when this branch reaches `main` or a pull request is opened |
+| Site, checkout, forms, tests | ✅ 53 unit + 77 browser tests pass, locally and on GitHub |
+| Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
 | Domain on Cloudflare | ✅ nameservers moved 28 Nov; records still point at Squarespace ([ACCOUNTS.md](ACCOUNTS.md)) |
 | Deploy secrets in GitHub | ✅ `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | Cloudflare Access on `staging.boldermade.ca` | ✅ created ahead of the hostname |
 | Stripe (sandbox), Resend | ✅ working locally: checkout, webhook, sold-out guard and order email verified by Fern |
-| Worker | ❌ never deployed — happens on the first push to `main` |
+| Staging | ✅ `boldermade-staging` deployed to `staging.boldermade.ca` on 28 Nov (first deploy: 3m14s from merge) |
+| Staging secrets, sandbox webhook, checkout test on staging | ❌ next — steps 5–7 below |
+| Production | ❌ not deployed; its route is commented out |
 
-Stripe has been exercised for real, locally. Cloudflare has not: every step
-below that touches it is written from documentation and a local dry run
-(`wrangler deploy --dry-run --env staging` succeeds), not from having done it.
+Stripe has been exercised for real, locally, and the deploy to Cloudflare has
+run for real. What has not been seen yet is the deployed Worker doing its job:
+steps 5–7 below.
 
 ---
 
 ## How publishing works
 
-A push to `main` — which is what a Save in the editor is — runs the workflow:
+Every change to the shop is a commit to `main`, and a push to `main` runs the
+workflow:
 
 1. shrink any oversized new photos and commit them back
 2. typecheck, unit tests
-3. build
+3. check the content (prices, stock, shipping zones), then build
 4. browser tests against the built site on the real Workers runtime
 5. preflight
 6. deploy
@@ -57,7 +60,6 @@ Before cutover it stays unset. Setting it to `production` is part of cutover.
 | Secret | `CLOUDFLARE_API_TOKEN` | deploying (template "Edit Cloudflare Workers") |
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | deploying |
 | Variable | `DEPLOY_TARGET` | see above |
-| Variable | `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` | the editor's login |
 | Variable, optional | `PUBLIC_TURNSTILE_SITE_KEY` | spam check on the forms |
 | Variable, optional | `PUBLIC_CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics (production builds only) |
 | Variable, optional | `PUBLIC_GSC_VERIFICATION` | Search Console, if you verify by meta tag rather than DNS |
@@ -71,18 +73,15 @@ deploy with a notice.
 
 Do these once, in order. The domain must already be active on Cloudflare.
 
-**0. Make the repository private** (GitHub → Settings → General → Danger Zone
-→ Change visibility). It is public today, so drafts, unpublished prices and —
-once Samantha uploads from her phone — original photos with their location data
-are readable by anyone. Nothing else in this guide changes when it is private.
+**0. The repository is private.** ✅ Done 28 November. Keep it that way: drafts,
+unpublished prices and every sale (as a commit) are in it.
 
 **1. Repository secrets.** ✅ Done.
 
 **2. Staging's own sold-out store.** ✅ Done; the id is in `wrangler.toml`.
 
-**3. Merge to `main`.** The workflow deploys `boldermade-staging` and attaches
-`staging.boldermade.ca` (the route is in `wrangler.toml`; Cloudflare creates the
-DNS record and certificate).
+**3. Merge to `main`.** ✅ Done. The workflow deployed `boldermade-staging` and
+attached `staging.boldermade.ca`.
 
 **4. Cloudflare Access.** ✅ Already in place (application "bolder staging"),
 so the first deploy is protected from its first second. Confirm it: open
@@ -152,9 +151,6 @@ npx wrangler secret put <NAME> --env=""          # production
 | `STRIPE_WEBHOOK_SECRET` | test endpoint's | live endpoint's | Stripe → Webhooks → the endpoint |
 | `RESEND_API_KEY` | ✓ | ✓ | Resend → API keys |
 | `ORDER_NOTIFY_EMAIL` | your address | Samantha's | — |
-| `KEYSTATIC_SECRET` | ✓ | ✓ | `openssl rand -hex 32` (a different one each) |
-| `KEYSTATIC_GITHUB_CLIENT_ID` | ✓ | ✓ | the GitHub App |
-| `KEYSTATIC_GITHUB_CLIENT_SECRET` | ✓ | ✓ | the GitHub App |
 | `TURNSTILE_SECRET_KEY` | optional | recommended | Cloudflare → Turnstile |
 | `GITHUB_TOKEN` | **never** | ✓ | see below |
 
@@ -219,24 +215,29 @@ happen.
 
 ---
 
-## The editor's login
+## How the shop is edited
 
-In production the editor signs in through a GitHub App.
+There is no admin page on the deployed site and no login to maintain. Content
+is files in this repository, and a change is a commit:
 
-1. GitHub → Settings → Developer settings → GitHub Apps → New.
-2. Callback URLs — add both:
-   `https://staging.boldermade.ca/api/keystatic/github/oauth/callback`
-   `https://www.boldermade.ca/api/keystatic/github/oauth/callback`
-3. Permissions: Contents *Read & write*, Pull requests *Read & write*.
-   Tick "Expire user authorization tokens".
-4. Install it on `ferncabrera/boldermade` only.
-5. Set the three `KEYSTATIC_*` secrets on each Worker and the
-   `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` repository variable, then publish.
-6. Samantha needs a GitHub account with write access to the repository.
+- **Samantha** asks Claude ([EDITING.md](EDITING.md)). She needs a GitHub
+  account with write access to this repository and a Claude account connected
+  to it. `CLAUDE.md` gives the session the rules.
+- **You** can do the same, edit the files directly, or run `npm run dev` and
+  use the form-based editor at `/keystatic`, which writes the same files.
 
-> **Not yet verified:** Keystatic's GitHub mode on Cloudflare Workers has not
-> been run here — it needs the App to exist. If login fails on staging, that is
-> the first place to look. Local mode (`npm run dev`) is fully exercised.
+Either way the publish workflow checks the content before building, so a wrong
+price or stock value stops there rather than reaching the shop.
+
+A browser-based editor for Samantha (Keystatic's GitHub mode) was built and
+then removed on 28 November: it needs a GitHub App, OAuth secrets on the Worker
+and server-rendered routes, and assisted editing covers the same ground. If it
+is ever wanted back, the content model in `keystatic.config.ts` is unchanged;
+what is missing is a page and an OAuth route to host it.
+
+> **Try before relying on it:** sending photos to a Claude session and having
+> them saved into `src/assets` has not been done yet. Do it once with Samantha
+> on a draft piece.
 
 ---
 
@@ -254,7 +255,7 @@ the holiday season; a quiet weekday morning.
 - [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`)
 - [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
 - [ ] Search Console property verified by DNS; current rankings exported as a baseline
-- [ ] Samantha has saved a change on staging and watched it appear
+- [ ] Samantha has made a change by asking Claude — including one with a photo — and watched it appear on staging
 
 **On the day**
 

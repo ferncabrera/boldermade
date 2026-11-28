@@ -23,23 +23,24 @@ locally but waits on an account that does not exist yet.
 |---|---|---|
 | **D-A** Photos | A1 — in the repository | Done, and re-examined on the 28th (below). R2, the `/img` route and the upload scripts are deleted. Cloudflare still serves every photo; the repository only stores the originals. Uploads are shrunk and stripped of location data by the publish workflow, and originals are not deployed — **but the upload as it arrived stays in git history**, which matters because the repository is public |
 | **D-B** Shipping | B1 — destination chosen in the cart | Done. One rate per session, address restricted to that zone |
-| **D-C** Publishing | C1 — GitHub Actions | Written, not yet run: it starts when the branch reaches `main` or a pull request opens |
-| **D-D** Staging | `staging.boldermade.ca`, separate Worker | Configured in `wrangler.toml`; waits on DNS and one `wrangler kv namespace create` |
+| **D-C** Publishing | C1 — GitHub Actions | Done. Running on every pull request and push to `main`; the first run caught a real fault (a typecheck that only worked after a build) |
+| **D-D** Staging | `staging.boldermade.ca`, separate Worker | Done. Deployed 28 November behind Cloudflare Access |
+| **D-E** Editor *(new)* | Local-only; Samantha edits by asking Claude | Done. The deployed Keystatic login was removed with the Cloudflare adapter — see below |
 
 ### Findings
 
 | | Finding | Outcome |
 |---|---|---|
 | P0-1 | Samantha cannot upload photos | **Done.** Verified by uploading through the editor UI, for a piece and for a page |
-| P0-2 | Nothing publishes an edit | **Wired.** `.github/workflows/publish.yml` |
-| P0-3 | Page copy is not in the CMS | **Done.** Home, FAQ + About, Customs, Contact, Sizing, three policies, logo, footer, announcement bar |
+| P0-2 | Nothing publishes an edit | **Done.** `.github/workflows/publish.yml` deploys every push to `main` |
+| P0-3 | Page copy is not editable | **Done.** Home, FAQ + About, Customs, Contact, Sizing, three policies, logo, footer, announcement bar are all content files |
 | P0-4 | Shipping not tied to destination | **Done.** `src/lib/checkout.ts`, 21 unit tests, browser test per zone |
 | P1-1 | Images and videos only on Squarespace | **Images done** (page photos and logo are in `src/assets`). **Videos still open** — the three FAQ-page videos are not on the new site; I need the original files from Samantha |
 | P1-2 | A sale does not update the site | **Wired.** KV flag at once, then a one-line stock commit that triggers a rebuild. Needs `GITHUB_TOKEN` on the production Worker |
 | P1-3 | Staging and production share a Worker | **Done.** `[env.staging]`, own KV, no `GITHUB_REPO` |
 | P1-4 | No inspiration upload; no abuse control | **Done.** Browser-side shrink to JPEG, email attachment, nothing stored. Rate limit (tested), honeypot (tested), Turnstile (wired, needs keys) |
 | P1-5 | Stale data; destructive importer | **Done.** `npm run sync` reads the live shop, reports, and applies with `--write`, keeping repo-owned fields. Two new pieces, sale prices and stock brought in on the 27th |
-| P1-6 | Old dependencies, no tests | **Tests done** (36 unit, 73 browser). **Upgrade still open** — deliberately left until the tests existed to catch a regression |
+| P1-6 | Old dependencies, no tests | **Done.** 53 unit and 77 browser tests. Astro 5 → 7, Keystatic 5 → 6, Stripe 18 → 23; `npm audit` reports nothing. The Cloudflare adapter was removed rather than upgraded |
 | P1-7 | No way to measure the outcome | **Wired.** Optional Cloudflare Web Analytics and Search Console tags. The Search Console property itself is still yours to create, and it should happen before cutover, not after |
 | P1-8 | Copy Samantha has not seen | **Open.** Policies and sizing carry a "Still a draft" tick box she controls; preflight lists them until she unticks it |
 | P1-9 | Nothing has run on real infrastructure | **Still true**, and now the main risk. See below |
@@ -91,40 +92,59 @@ anyone, and so is every sale (as a "Sold:" commit). Once Samantha uploads from
 her phone it also means each original photograph — with whatever location data
 the phone recorded — is public from the moment she saves, and stays in history
 after the workflow has stripped the working copy. None of the 79 photos there
-now carries location data (checked). **Make the repository private before she
-starts uploading.** It is free, the editor and the workflow work the same way,
-and it fixes this whether photos live in git or not.
+now carries location data (checked). **The repository was made private on 28 November**, which closes this whether
+photos live in git or not. In the assisted-editing flow photos are also shrunk
+and stripped *before* they are committed, so originals no longer enter history.
+
+### The editor and the adapter — decided 28 November
+
+Upgrading Astro meant upgrading the Cloudflare adapter from 12 to 14, and from
+13 the adapter runs the dev server and every on-demand route inside
+Cloudflare's runtime. The local editor reads and writes the content files, and
+that runtime has no access to them, so the upgrade would have broken the one
+editing path that was verified.
+
+Rather than work around the adapter, it was removed:
+
+- The site is a plain static build. `astro build` writes files.
+- The three API endpoints are `worker/index.ts`, written against the Workers
+  API and bundled by Wrangler. The handlers are the same code as before.
+- The editor exists only in `npm run dev`.
+
+What that gives up is the browser-based editor on the deployed site
+(Keystatic's GitHub mode), which had been built but never run. Samantha edits
+by asking Claude instead; `CLAUDE.md` holds the rules and
+`src/lib/validate.ts` stops a wrong price or stock value before it is built.
+That check is the reason this is acceptable: without it, an assistant's slip
+would have gone straight to the shop.
+
+The trade is one fewer moving part to keep upgraded, against a dependence on
+Claude for routine edits. If that proves wrong in practice, the content model
+is untouched and a hosted editor can be put back.
 
 ### What is still unproven
 
-Stated plainly, because the September plan was too confident about things it
-had not run:
-
-1. ~~Stripe has never accepted these parameters.~~ **Closed 28 November.** Fern
-   ran checkout, the webhook, the sold-out guard and the order email against
-   bolder's Stripe sandbox and Resend, locally. Still to repeat on staging.
-2. **The publish workflow has never run on GitHub.** Each command in it passes
-   locally; the YAML, the runner and the push-back step have not been exercised.
-3. **The editor's GitHub login on Workers** has never run. Local mode has.
-4. **Nothing has been deployed to Cloudflare.** `wrangler deploy --dry-run`
-   passes for both environments; custom domains, Access and the rate-limit
-   binding in production have not been seen working.
-5. **The stock commit from a deployed Worker** to GitHub has not run. The file
-   edit is unit-tested; the two API calls around it are not.
-
-6. **Several full-size phone photos in one Save** through the deployed editor.
-   Each Save is one GitHub API request carrying the files; a very large one may
-   be refused. Local mode has no such limit. Try it on staging with real
-   photos before telling Samantha it is fine.
-
-None of these can be closed without the accounts in [ACCOUNTS.md](ACCOUNTS.md).
-All of them can be closed on staging, with test keys, before anything public
-changes.
+1. ~~Stripe has never accepted these parameters.~~ **Closed.** Fern ran
+   checkout, the webhook, the sold-out guard and the order email against
+   bolder's Stripe sandbox and Resend, locally. To repeat on staging, since the
+   Stripe SDK has moved from 18 to 23 since.
+2. ~~The publish workflow has never run on GitHub.~~ **Closed.** It has run on
+   two pull requests and deployed staging.
+3. ~~Nothing has been deployed to Cloudflare.~~ **Closed for staging.** The
+   deployed Worker's endpoints, the rate limiter and Access have not been
+   exercised yet.
+4. **The stock commit from a deployed Worker** to GitHub has not run. The file
+   edit is unit-tested; the two API calls around it are not. Production only,
+   by design, so it is first seen at cutover — do the "buy the cheapest piece"
+   step in the cutover checklist with this in mind.
+5. **Samantha's editing flow** has not been tried with her, and sending photos
+   to a Claude session and having them land in `src/assets` has not been tried
+   at all.
 
 ### Still needed from you or Samantha
 
-- **Make the repository private** (above) — or decide deliberately to leave it public
-- Stripe account (hers) and a test key; Cloudflare zone; Resend; the editor's GitHub App
+- Staging secrets and a sandbox webhook, then the checkout test on staging
+- One session with Samantha trying the editing flow, with a photo
 - Real shipping zones and rates
 - Lead time for made-to-order rings
 - Sign-off on policies and sizing
