@@ -1,8 +1,7 @@
-export const prerender = false;
-
-import type { APIRoute } from 'astro';
-import site from '../../generated/site.json' with { type: 'json' };
-import { METALS, SOURCES } from '../../lib/contact.ts';
+import site from '../src/generated/site.json' with { type: 'json' };
+import { METALS, SOURCES } from '../src/lib/contact.ts';
+import type { Env } from './env.ts';
+import { json } from './http.ts';
 
 /**
  * Receives both forms: the custom-piece request (`kind: "custom"`) and the
@@ -20,12 +19,6 @@ const MAX_ATTACHMENTS = 3;
 const MAX_ATTACHMENT_B64 = 1_100_000; // ~800 kB of JPEG — the browser resizes to well under this
 const LIMITS = { firstName: 80, lastName: 80, email: 200, size: 40, idea: 4000, heard: 60, message: 4000 } as const;
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  });
-
 async function turnstileOk(secret: string, token: unknown, ip: string | null): Promise<boolean> {
   if (typeof token !== 'string' || !token) return false;
   const form = new FormData();
@@ -36,8 +29,7 @@ async function turnstileOk(secret: string, token: unknown, ip: string | null): P
   return res.ok && ((await res.json()) as { success?: boolean }).success === true;
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
-  const env = (locals as any)?.runtime?.env ?? {};
+export async function contact(request: Request, env: Env): Promise<Response> {
   const ip = request.headers.get('cf-connecting-ip');
 
   if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
@@ -61,7 +53,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   // Honeypot — people never see this field. Answer as though it worked.
   if (typeof data.company === 'string' && data.company.trim()) return json({ ok: true });
 
-  const turnstileSecret = env.TURNSTILE_SECRET_KEY ?? import.meta.env.TURNSTILE_SECRET_KEY;
+  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
   if (turnstileSecret && !(await turnstileOk(turnstileSecret, data['cf-turnstile-response'], ip))) {
     return json({ error: 'Please complete the “I’m human” check and try again.' }, 400);
   }
@@ -130,8 +122,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     lines = ['Message from the website', '', `From: ${email}`, '', message];
   }
 
-  const apiKey = env.RESEND_API_KEY ?? import.meta.env.RESEND_API_KEY;
-  const to = env.ORDER_NOTIFY_EMAIL ?? import.meta.env.ORDER_NOTIFY_EMAIL;
+  const apiKey = env.RESEND_API_KEY;
+  const to = env.ORDER_NOTIFY_EMAIL;
   if (!apiKey || !to) {
     console.warn('form received but email is not configured');
     return json({ error: `The form is not connected yet. Please email ${site.contactEmail}.` }, 503);
@@ -155,4 +147,4 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json({ error: `Could not send right now. Please email ${site.contactEmail}.` }, 502);
   }
   return json({ ok: true });
-};
+}

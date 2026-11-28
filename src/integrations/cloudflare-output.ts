@@ -4,18 +4,18 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
 /**
- * Build-time Cloudflare output shaping.
+ * Shapes the built site for Cloudflare's static-asset hosting. Runs once, after
+ * `astro build`, and writes into dist/:
  *
  * 1. `_redirects` from each product's `legacySlugs`. Redirects are DATA, not
- *    config: adding an old URL in Keystatic produces a 301 on the next build
- *    with no code change. Every Squarespace URL must land somewhere (§8.3).
+ *    config: adding an old address in the content produces a 301 on the next
+ *    build with no code change. Every Squarespace URL must land somewhere.
  *
- * 2. `.assetsignore`, so Workers Static Assets does not publish the Worker
- *    bundle itself. Without it `dist/_worker.js/` is uploaded as static
- *    assets and the server source becomes publicly downloadable. The Astro
- *    Cloudflare adapter does not generate this — verified against v12.6.13.
+ * 2. `robots.txt` and `_headers`, which differ between staging and production.
+ *
+ * 3. Nothing of the original photographs — see pruneUnreferencedImages.
  */
-export function redirectsIntegration(): AstroIntegration {
+export function cloudflareOutput(): AstroIntegration {
   return {
     name: 'bolder:cloudflare-output',
     hooks: {
@@ -60,14 +60,7 @@ export function redirectsIntegration(): AstroIntegration {
         writeFileSync(join(outDir, '_redirects'), lines.join('\n'), 'utf8');
         logger.info(`wrote ${count + 3} redirects to _redirects`);
 
-        writeFileSync(
-          join(outDir, '.assetsignore'),
-          ['_worker.js', '_routes.json', '.assetsignore', ''].join('\n'),
-          'utf8'
-        );
-        logger.info('wrote .assetsignore (keeps the Worker bundle out of public assets)');
-
-        // 3. robots.txt and _headers depend on the environment, so they are
+        // 2. robots.txt and _headers depend on the environment, so they are
         //    generated rather than hand-maintained. A staging build must be
         //    impossible to index even if someone forgets Cloudflare Access.
         const staging = process.env.NOINDEX === '1';
@@ -80,7 +73,6 @@ export function redirectsIntegration(): AstroIntegration {
                 'User-agent: *',
                 'Allow: /',
                 'Disallow: /api/',
-                'Disallow: /keystatic/',
                 'Disallow: /cart',
                 '',
                 'Sitemap: https://www.boldermade.ca/sitemap-index.xml',
@@ -105,7 +97,7 @@ export function redirectsIntegration(): AstroIntegration {
         writeFileSync(join(outDir, '_headers'), headers.join('\n'), 'utf8');
         logger.info(staging ? 'wrote robots.txt + _headers (STAGING: noindex)' : 'wrote robots.txt + _headers');
 
-        // 4. Drop the original photographs from the output. Vite copies every
+        // 3. Drop the original photographs from the output. Vite copies every
         //    file under src/assets into dist/_astro alongside the resized
         //    versions, but no page links to an original. Left in, they double
         //    the upload and publish full-size phone photos — location data and
@@ -122,14 +114,12 @@ const IMAGE = /\.(jpe?g|png|webp|avif)$/i;
 
 /**
  * Deletes images in dist/_astro that nothing a browser loads refers to.
- * Only prerendered pages show photos; if an on-demand route ever renders one,
- * it must be added to the scan below.
  */
 function pruneUnreferencedImages(outDir: string): { count: number; bytes: number } {
   const assetDir = join(outDir, '_astro');
   const walk = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory() ? (e.name === '_worker.js' ? [] : walk(join(dir, e.name))) : [join(dir, e.name)]
+      e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]
     );
 
   const documents = walk(outDir).filter((f) => /\.(html|css|js|xml|json|txt)$/.test(f));

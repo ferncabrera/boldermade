@@ -14,12 +14,13 @@ newer.
 
 | | `npm run dev` | `npm run dev:worker` |
 |---|---|---|
-| What it is | Astro's dev server | The built site on the real Workers runtime |
+| What it is | Astro's dev server, in Node | The built site on Cloudflare's real runtime |
 | Address | http://localhost:4321 | http://localhost:8787 |
 | Reloads on save | Yes | No — it rebuilds first |
-| Editor (`/keystatic`) | **Local mode**: saves straight to files, no login | GitHub mode: needs the GitHub App |
-| Redirects, headers, trailing slashes | Not applied | Exactly as in production |
-| Use it for | Content, layout, components | Anything about URLs, caching, or "does it work once deployed" |
+| Visual editor (`/keystatic`) | Yes: saves straight to the files in your checkout | No — it does not exist outside dev |
+| `/api/*` | The same Worker code, called from the dev server with an in-memory store | The Worker itself, with local KV and the rate limiter |
+| Redirects, headers, trailing slashes, the 404 page | Not applied | Exactly as in production |
+| Use it for | Content, layout, components, a quick checkout | Anything about URLs or caching, and "does it work once deployed" |
 
 Both read secrets from **`.dev.vars`** (git-ignored). Copy `.env.example` to
 `.dev.vars` and fill in what you have; every feature that lacks its key answers
@@ -75,19 +76,25 @@ To use a browser you already have, set `PW_CHROMIUM=/path/to/chrome`.
 ## Where things are
 
 **Content is data, not code.** `content/` holds every word and number Samantha
-can change, as YAML and Markdoc files written by Keystatic. `keystatic.config.ts`
-defines the fields. `src/lib/catalog.ts` and `src/lib/content.ts` read them at
+can change, as YAML and Markdoc files. `keystatic.config.ts` defines the fields
+(and gives you a form-based editor for them in dev); `src/lib/validate.ts` holds
+the rules the fields cannot express, and `npm run build:catalog` enforces them. `src/lib/catalog.ts` and `src/lib/content.ts` read them at
 build time and hand typed objects to the pages.
 
-**Photos live in `src/assets/`**, at the paths Keystatic writes
+**Photos live in `src/assets/`**, at the paths the editor writes
 (`src/assets/products/<slug>/images/<n>/image.<ext>`). `src/lib/assets.ts` turns
 a path into responsive WebP renditions at build time. Nothing is resized at
 request time, and the originals are removed from `dist/` after the build.
 
+**The server is `worker/`**, about 400 lines against the plain Workers API:
+`index.ts` routes three paths, and `checkout.ts`, `webhook.ts` and `contact.ts`
+handle them. Wrangler bundles it; Astro never sees it. `wrangler.toml` sends
+only `/api/*` to it (`run_worker_first`), so serving a page runs no code.
+
 **Money and stock rules are pure functions with tests.**
 `src/lib/checkout.ts` turns a cart into Stripe parameters; `src/lib/stock.ts`
-records a sale in a content file. The API routes in `src/pages/api/` only do
-the parts that need the network.
+records a sale in a content file. The Worker's handlers only do the parts that
+need the network.
 
 **Styling** is plain CSS: tokens in `src/styles/tokens.css`, shared pieces in
 `global.css`, `forms.css` and `content.css`, and component styles scoped inside
@@ -97,15 +104,21 @@ each `.astro` file. No framework, no build-time CSS tooling.
 
 ## Adding things
 
-**A field Samantha can edit** — add it to the schema in `keystatic.config.ts`,
-read it in `src/lib/content.ts` (or `catalog.ts`), use it in the page. Existing
-content files without the field keep working if you give it a default.
+**A field Samantha can change** — add it to the schema in `keystatic.config.ts`,
+read it in `src/lib/content.ts` (or `catalog.ts`), use it in the page, and
+mention it in `CLAUDE.md` if it has a rule. Existing content files without the
+field keep working if you give it a default.
 
 **A page** — a new `.astro` file under `src/pages/` using `PageLayout`. If it
 has editable copy, add a singleton for it. Add a footer or header link in the
 component, and it joins the sitemap by itself.
 
-**A shipping zone** — no code. Shop → Shipping rates in the editor.
+**A shipping zone** — no code. `content/settings/shipping.yaml`, or Shop →
+Shipping rates in the local editor.
+
+**An API endpoint** — a handler in `worker/` taking `(request, env)`, one line
+in `ROUTES` in `worker/index.ts`, and a binding or secret in `worker/env.ts` if
+it needs one. It works in `npm run dev` with no further wiring.
 
 ---
 
@@ -116,19 +129,21 @@ component, and it joins the sitemap by itself.
 `wrangler.toml` must agree. Remove the second and every canonical URL answers
 with a redirect — invisibly in `npm run dev`. The browser tests catch it.
 
-**The catalogue is frozen before the build.** The checkout Worker has no
-filesystem, so it reads `src/generated/catalog.json` and `shipping.json`, written
-by `npm run build:catalog` (which runs automatically before `dev`, `build` and
-after `npm install`). After changing a price in the local editor, restart
-`npm run dev` for checkout to see it. The pages themselves update at once.
+**The catalogue is frozen before the build.** The Worker has no filesystem, so
+it reads `src/generated/*.json`, written by `npm run build:catalog` (which runs
+automatically before `dev`, `build` and after `npm install`). After changing a
+price in the local editor, restart `npm run dev` for checkout to see it. The
+pages themselves update at once.
 
-**Never import `src/lib/catalog.ts`, `content.ts` or `assets.ts` from an API
-route.** They need a filesystem or Vite. A route that imports one builds cleanly
-and then fails on every request in production. API routes import
-`src/generated/*.json` and the pure modules (`checkout.ts`, `stock.ts`) only.
+**`worker/` may not import `src/lib/catalog.ts`, `content.ts` or `assets.ts`.**
+They need a filesystem or Vite. It imports `src/generated/*.json` and the pure
+modules (`checkout.ts`, `stock.ts`, `github.ts`) only. A wrong import can
+bundle cleanly and fail only when the endpoint is called — which is why the
+browser tests call every endpoint on the real runtime.
 
-**`getStaticPaths` cannot see variables from the frontmatter**, only imports.
-Astro hoists it. Put shared lists in a module and import them.
+**Anything with `export const prerender = false` breaks the build.** There is
+no adapter, so there are no server-rendered pages. A page is static; anything
+that must run per request is a route in `worker/`.
 
 ---
 

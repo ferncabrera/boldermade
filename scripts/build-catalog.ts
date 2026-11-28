@@ -1,14 +1,16 @@
 /**
  * Serialises the catalog and shipping config to src/generated/*.json.
  *
- * WHY THIS EXISTS: the checkout Worker must resolve prices server-side, but it
- * cannot read the content files to do it. Keystatic's reader uses node:fs and
- * process.cwd(), neither of which exists in a Cloudflare Worker — importing it
- * from an API route bundles `readdir` into the Worker, and every checkout fails
- * at runtime with no build-time warning.
+ * Two jobs, both before anything is built:
  *
- * So the catalog is frozen to JSON here, before `astro build`, and the API
- * routes import that JSON. Runs automatically via the `prebuild` script.
+ * 1. CHECK the content. Runs the rules in src/lib/validate.ts and stops with a
+ *    readable list if a price, stock count or shipping zone is wrong.
+ *
+ * 2. FREEZE the catalogue. The checkout Worker must look prices up on the
+ *    server, but a Worker has no filesystem and cannot read content/. So the
+ *    catalogue is written to JSON here and the Worker imports that.
+ *
+ * Runs automatically before `dev`, `build` and after `npm install`.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -21,17 +23,49 @@ const { buildCatalog } = await import('../src/lib/catalog.ts');
 const { createReader } = await import('@keystatic/core/reader');
 const keystaticConfig = (await import('../keystatic.config.ts')).default;
 
-mkdirSync(OUT, { recursive: true });
+const { validatePieces, validateShipping } = await import('../src/lib/validate.ts');
 
+/** Stops with a list a non-programmer can act on, not a stack trace. */
+function stop(heading: string, problems: string[]): never {
+  console.error(`\n✗ ${heading}\n`);
+  for (const p of problems) console.error(`  • ${p}`);
+  console.error('\nNothing was built or published. Fix the above and try again.\n');
+  process.exit(1);
+}
+
+mkdirSync(OUT, { recursive: true });
+const reader = createReader(ROOT, keystaticConfig);
+
+// 1. Read everything. Keystatic refuses a file that does not fit its fields
+//    (a misspelt status, text where a number belongs, broken YAML); report
+//    that as what it is.
+let pieces, collections, shipping, site;
+try {
+  [pieces, collections, shipping, site] = await Promise.all([
+    reader.collections.products.all(),
+    reader.collections.collections.list(),
+    reader.singletons.shipping.read(),
+    reader.singletons.site.read(),
+  ]);
+} catch (err) {
+  stop('A content file could not be read.', [err instanceof Error ? err.message : String(err)]);
+}
+if (!shipping) stop('Content is missing.', ['content/settings/shipping.yaml does not exist.']);
+if (!site) stop('Content is missing.', ['content/site.yaml does not exist.']);
+
+// 2. Check what the editor cannot: prices that are plausible, stock that means
+//    something, zones that do not overlap.
+const problems = [
+  ...validatePieces(pieces.map(({ slug, entry }) => ({ slug, ...entry })), collections),
+  ...validateShipping(shipping.zones),
+];
+if (problems.length) stop(`${problems.length} problem${problems.length === 1 ? '' : 's'} in the content.`, problems);
+
+// 3. Freeze it for the Worker.
 const catalog = await buildCatalog();
 writeFileSync(join(OUT, 'catalog.json'), JSON.stringify(catalog, null, 2), 'utf8');
 const variants = catalog.reduce((n, c) => n + c.variants.length, 0);
 console.log(`✓ catalog.json — ${catalog.length} products, ${variants} variants`);
-
-// Shipping is content too: edited in Keystatic, frozen here for the Worker.
-const reader = createReader(ROOT, keystaticConfig);
-const shipping = await reader.singletons.shipping.read();
-if (!shipping) throw new Error('content/settings/shipping.yaml is missing');
 
 const config = {
   provisional: shipping.provisional,
@@ -49,9 +83,7 @@ console.log(
     (config.provisional ? '  (PROVISIONAL RATES)' : '')
 );
 
-// The one site detail an API route needs: where to send people when a form
-// cannot be delivered. Frozen here for the same reason as the catalogue.
-const site = await reader.singletons.site.read();
-if (!site) throw new Error('content/site.yaml is missing');
+// The one site detail the Worker needs: where to send people when a form
+// cannot be delivered.
 writeFileSync(join(OUT, 'site.json'), JSON.stringify({ contactEmail: site.contactEmail }, null, 2), 'utf8');
 console.log('✓ site.json');

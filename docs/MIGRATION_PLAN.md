@@ -20,7 +20,8 @@
 >
 > This document is the September 2026 plan. It is kept because the audit, the
 > SEO mapping (§8) and the cutover reasoning (§13) still hold. Four of its
-> decisions were reversed in November after an adversarial review
+> decisions were reversed in November after an adversarial review and the work
+> that followed
 > ([REVIEW.md](REVIEW.md)); where the text below disagrees with this box, the
 > box is right.
 >
@@ -31,7 +32,9 @@
 > | Checkout offers every shipping zone and the customer picks (§7.2) | The destination is chosen in the cart; Stripe gets one rate and one zone's countries | Hosted Checkout cannot bind a rate to an address, so a buyer abroad could choose domestic shipping |
 > | Samantha marks a piece sold by hand after the order email (§7.4, §9) | The webhook commits the stock change; she does nothing | It was the step most likely to be forgotten |
 > | Staging by `NOINDEX` build on the same Worker | A separate staging Worker, address and KV | A staging deploy after launch would have de-indexed the live shop |
-> | Page copy in templates | Every page is editable in Keystatic | The brief asked for it; the first build did not deliver it |
+> | Page copy in templates | Every page is a content file | The brief asked for it; the first build did not deliver it |
+> | Astro with the Cloudflare adapter; API routes as Astro endpoints (§4, §5.3) | A plain static Astro build and a standalone Worker for the three endpoints | From v13 the adapter runs dev and on-demand routes inside Cloudflare's runtime, where the local editor cannot reach the content files. Removing it was simpler than working around it |
+> | Samantha edits in Keystatic at `/keystatic`, signing in with GitHub (§5.2, §9) | The editor is local-only; Samantha edits by asking Claude, and every change is checked before it is built | A deployed editor needs a GitHub App, OAuth secrets and server-rendered routes. Assisted editing covers the same ground with nothing to host |
 >
 > Current state, how to run it and what is left: [README.md](../README.md).
 > How to deploy and cut over: [DEPLOY.md](DEPLOY.md).

@@ -1,0 +1,38 @@
+/**
+ * What Cloudflare hands this Worker: bindings from wrangler.toml and secrets
+ * set with `wrangler secret put`.
+ *
+ * The three binding shapes are written out by hand. They are tiny, and a types
+ * package for them would redefine `Request` and `Response` for the whole
+ * project, which also has browser code.
+ *
+ * Every secret is optional on purpose: each feature answers "not configured"
+ * when its key is missing, so the site runs — and can be tested — without any.
+ */
+export interface KeyValueStore {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+}
+
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+export interface Env {
+  /** The built site. Only used for requests the Worker does not handle itself. */
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Pieces sold since the site was last built, keyed "<slug>:<size>". */
+  SOLD?: KeyValueStore;
+  CONTACT_LIMITER?: RateLimiter;
+
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  RESEND_API_KEY?: string;
+  ORDER_NOTIFY_EMAIL?: string;
+  MAIL_FROM?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  /** Both are needed before a sale is committed to the repository. Staging has neither. */
+  GITHUB_TOKEN?: string;
+  GITHUB_REPO?: string;
+  GITHUB_BRANCH?: string;
+}

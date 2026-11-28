@@ -7,11 +7,10 @@ It replaces a Squarespace Commerce site.
 
 ## Status — 28 November 2026
 
-**Built, tested locally, not yet deployed.** The site, the editor, checkout, the
-forms and the publish pipeline all exist and pass their tests. What is left is
-account setup that only a person can do (Stripe, Cloudflare DNS, Resend, the
-editor's GitHub login), a real payment in Stripe test mode, and Samantha's
-sign-off on her policies and shipping rates.
+**Deployed to staging; not yet live.** `staging.boldermade.ca` (behind
+Cloudflare Access) is built and deployed from `main` on every push. The public
+shop is still on Squarespace. What is left is a checkout test on staging,
+Samantha's sign-off on her policies and shipping rates, and cutover.
 
 | | |
 |---|---|
@@ -19,7 +18,8 @@ sign-off on her policies and shipping rates.
 | 🔑 **[docs/ACCOUNTS.md](docs/ACCOUNTS.md)** | Stripe and Cloudflare DNS setup — the work only you can do |
 | 🚀 **[docs/DEPLOY.md](docs/DEPLOY.md)** | Publishing, staging, secrets, cutover checklist |
 | 🛠 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** | Running and changing the code |
-| ✍️ **[docs/EDITING.md](docs/EDITING.md)** | Samantha's guide to the editor |
+| ✍️ **[docs/EDITING.md](docs/EDITING.md)** | Samantha's guide to changing the shop |
+| 🤖 **[CLAUDE.md](CLAUDE.md)** | The content rules, for any Claude session working here |
 | 🔍 **[docs/REVIEW.md](docs/REVIEW.md)** | The adversarial review, and what became of each finding |
 | 📋 **[docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md)** | The original plan, audit, SEO mapping and cutover runbook |
 
@@ -27,26 +27,26 @@ sign-off on her policies and shipping rates.
 
 ```bash
 npm install
-npm run dev        # http://localhost:4321   editor at /keystatic
+npm run dev        # http://localhost:4321   visual editor at /keystatic (dev only)
 ```
 
 No accounts or keys are needed. Photos are in the repository.
 
 ```bash
-npm test           # 36 unit tests: pricing, shipping zones, stock edits
-npm run test:e2e   # builds, then 73 browser tests against the real Worker
+npm test           # 53 unit tests: pricing, shipping zones, stock edits, content rules
+npm run test:e2e   # builds, then 77 browser tests against the real Worker
 ```
 
 ## How it fits together
 
 ```
- Samantha saves in /keystatic ──► commit to main ──► GitHub Actions
-                                                       shrink new photos
-                                                       typecheck · unit tests
-                                                       build · browser tests
-                                                       preflight
-                                                       deploy ──► Cloudflare Worker
-                                                                   static pages + 3 API routes
+ A change to content/ ──► commit to main ──► GitHub Actions
+ (Samantha asks Claude;                        check the content (prices, stock, zones)
+  or the local editor)                         typecheck · unit tests
+                                               static build · browser tests · preflight
+                                               deploy ──► Cloudflare
+                                                           static files  +  one small Worker
+
  Customer ──► static page ──► cart (browser) ──► /api/checkout ──► Stripe Checkout
                                                   /api/webhook ◄── paid
                                                      ├─ flags the piece sold at once (KV)
@@ -54,13 +54,18 @@ npm run test:e2e   # builds, then 73 browser tests against the real Worker
                                                      └─ emails Samantha the order
 ```
 
+The site is plain static files; no code runs to serve a page. The Worker runs
+only for the three `/api/` endpoints. There is no framework adapter and no
+admin page on the deployed site.
+
 | Path | What lives there |
 |---|---|
 | `content/` | Everything Samantha edits: pieces, collections, pages, policies, shipping rates |
 | `src/assets/` | Photographs, exactly as uploaded. Resized at build time |
-| `src/pages/` | Pages, and the three API routes under `api/` |
-| `src/lib/` | Rules with tests: `checkout.ts`, `stock.ts`, `money.ts` |
-| `keystatic.config.ts` | The editor: every field Samantha sees |
+| `src/pages/` | Pages. All static |
+| `worker/` | The server: checkout, the Stripe webhook, the forms |
+| `src/lib/` | Rules with tests: `checkout.ts`, `stock.ts`, `validate.ts`, `money.ts` |
+| `keystatic.config.ts` | The content model, and the local visual editor built from it |
 | `scripts/` | Squarespace sync, preflight, photo shrinking, redirect check |
 | `tests/` | `unit/` (vitest) and `e2e/` (Playwright) |
 | `.github/workflows/publish.yml` | Check, build and deploy on every push to `main` |
@@ -68,12 +73,10 @@ npm run test:e2e   # builds, then 73 browser tests against the real Worker
 
 ## What is left before launch
 
-1. **Make this repository private.** It is public today; drafts and, later,
-   original uploaded photos would be world-readable. See [REVIEW.md](docs/REVIEW.md) §0.
-2. **Accounts** — Stripe (Samantha's), domain DNS on Cloudflare, Resend, the
-   editor's GitHub App. See [ACCOUNTS.md](docs/ACCOUNTS.md) and [DEPLOY.md](docs/DEPLOY.md).
-3. **One real test payment** end to end in Stripe test mode ([VALIDATION.md](docs/VALIDATION.md) §6).
-4. **Samantha's numbers and words** — real shipping rates, lead time on
+1. **Staging secrets and a sandbox webhook**, then the checkout test on
+   staging — [DEPLOY.md](docs/DEPLOY.md), [VALIDATION.md](docs/VALIDATION.md) §6.
+2. **One real try of Samantha's editing flow**, including sending a photo
+   ([EDITING.md](docs/EDITING.md)).
+3. **Samantha's numbers and words** — real shipping rates, lead time on
    made-to-order rings, sign-off on the three policies and the sizing page.
-5. **Merge to `main`** so the publish workflow starts running.
-6. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).
+4. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).

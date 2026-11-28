@@ -1,11 +1,9 @@
-export const prerender = false;
-
-import type { APIRoute } from 'astro';
 import Stripe from 'stripe';
-import catalog from '../../generated/catalog.json' with { type: 'json' };
-import { soldKey } from '../../lib/checkout.ts';
-import { readFile, writeFile, type RepoRef } from '../../lib/github.ts';
-import { recordSale } from '../../lib/stock.ts';
+import catalog from '../src/generated/catalog.json' with { type: 'json' };
+import { soldKey } from '../src/lib/checkout.ts';
+import { readFile, writeFile, type RepoRef } from '../src/lib/github.ts';
+import { recordSale } from '../src/lib/stock.ts';
+import type { Env } from './env.ts';
 
 /**
  * Stripe webhook: what happens once somebody has actually paid.
@@ -33,16 +31,18 @@ const EVENT_MEMORY = 4 * 24 * 60 * 60;
 interface Line { slug: string; size: string; qty: number }
 type Outcome = { line: Line; title: string; result: 'committed' | 'manual' | 'failed'; left?: number };
 
-export const POST: APIRoute = async ({ request, locals }) => {
-  const env = (locals as any)?.runtime?.env ?? {};
-  const secret = env.STRIPE_SECRET_KEY ?? import.meta.env.STRIPE_SECRET_KEY;
-  const whsec = env.STRIPE_WEBHOOK_SECRET ?? import.meta.env.STRIPE_WEBHOOK_SECRET;
+export async function webhook(request: Request, env: Env): Promise<Response> {
+  const whsec = env.STRIPE_WEBHOOK_SECRET;
   const signature = request.headers.get('stripe-signature');
 
-  if (!secret || !whsec) return new Response('not configured', { status: 503 });
+  if (!whsec) return new Response('not configured', { status: 503 });
   if (!signature) return new Response('missing signature', { status: 400 });
 
-  const stripe = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
+  // Only the signature check is used here, and that needs the webhook secret,
+  // not the API key. Nothing below calls Stripe.
+  const stripe = new Stripe(env.STRIPE_SECRET_KEY || 'sk_not_used_for_signature_checks', {
+    httpClient: Stripe.createFetchHttpClient(),
+  });
 
   let event: Stripe.Event;
   try {
@@ -114,7 +114,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   await env.SOLD?.put(eventKey, '1', { expirationTtl: EVENT_MEMORY }).catch(() => {});
   return new Response('ok', { status: 200 });
-};
+}
 
 /** Only pieces with a finite stock count can sell out. */
 function findScarce(line: Line): { title: string; variantIndex: number } | null {
@@ -126,7 +126,7 @@ function findScarce(line: Line): { title: string; variantIndex: number } | null 
 }
 
 async function notifyOwner(
-  env: Record<string, string | undefined>,
+  env: Env,
   session: Stripe.Checkout.Session,
   lines: Line[],
   outcomes: Outcome[]

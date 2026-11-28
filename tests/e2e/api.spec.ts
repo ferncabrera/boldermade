@@ -36,6 +36,36 @@ test.describe('POST /api/checkout refuses a bad cart before it reaches Stripe', 
   });
 });
 
+test.describe('who may call the API', () => {
+  const cart = { items: [{ slug: catalog[0]!.slug, size: '', qty: 1 }] }; // no country: a 400 if it gets in
+
+  test('a page on this site may', async ({ request, baseURL }) => {
+    expect((await post(request, '/api/checkout', cart, { origin: baseURL! })).status()).toBe(400);
+  });
+
+  test('a page on another site may not, on either form endpoint', async ({ request }) => {
+    for (const path of ['/api/checkout', '/api/contact']) {
+      const res = await post(request, path, cart, { origin: 'https://somewhere-else.example' });
+      expect(res.status(), path).toBe(403);
+    }
+  });
+
+  test('only POST is answered, and unknown paths are a plain 404', async ({ request }) => {
+    for (const path of ['/api/checkout', '/api/contact', '/api/webhook']) {
+      expect((await request.get(path)).status(), path).toBe(405);
+    }
+    const unknown = await post(request, '/api/anything-else', {});
+    expect(unknown.status()).toBe(404);
+    expect(unknown.headers()['content-type']).toContain('application/json');
+  });
+
+  test('there is no editor or admin page on the deployed site', async ({ request }) => {
+    for (const path of ['/keystatic', '/keystatic/collection/products', '/api/keystatic/tree']) {
+      expect((await request.get(path)).status(), path).toBe(404);
+    }
+  });
+});
+
 /**
  * The paid-order webhook, driven by an event signed exactly as Stripe signs
  * one. The secret is the fake in tests/e2e/e2e.env.
@@ -69,7 +99,8 @@ test.describe('POST /api/webhook', () => {
     // Not paid yet (a bank debit, say): nothing is sold.
     const pending = event('evt_pending', { payment_status: 'unpaid', metadata: { item_0: `${oneOff!.slug}||1` } });
     expect(await (await deliver(request, pending)).text()).toBe('awaiting payment');
-    expect((await post(request, '/api/checkout', cart)).status()).not.toBe(409);
+    // Still for sale: the cart is accepted, and stops only for want of a Stripe key.
+    expect((await post(request, '/api/checkout', cart)).status()).toBe(503);
 
     const paid = event('evt_paid', { payment_status: 'paid', metadata: { country, item_0: `${oneOff!.slug}||1` } });
     const first = await deliver(request, paid);

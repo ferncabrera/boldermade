@@ -2,9 +2,9 @@ name: Publish
 
 # What happens when anything changes.
 #
-#   A save in the editor is a commit to `main`. This workflow checks it, builds
-#   the site and deploys it — about three minutes from "Save" to live. If any
-#   step fails, nothing is deployed and the site stays exactly as it was.
+#   Every change to the shop is a commit to `main`. This workflow checks it,
+#   builds the site and deploys it — about three minutes from push to live. If
+#   any step fails, nothing is deployed and the site stays exactly as it was.
 #
 #   Pull requests and other branches are checked but never deployed.
 #
@@ -40,9 +40,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -74,7 +74,7 @@ jobs:
         run: npm test
 
       # Resized photos are cached between runs; only new ones are processed.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: node_modules/.astro
           key: astro-images-${{ hashFiles('src/assets/**') }}
@@ -89,9 +89,8 @@ jobs:
           PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
           PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
           PUBLIC_GSC_VERIFICATION: ${{ vars.PUBLIC_GSC_VERIFICATION }}
-          PUBLIC_KEYSTATIC_GITHUB_APP_SLUG: ${{ vars.PUBLIC_KEYSTATIC_GITHUB_APP_SLUG }}
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         id: browser
         with:
           path: ~/.cache/ms-playwright
