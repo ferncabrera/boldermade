@@ -1,0 +1,58 @@
+/**
+ * The whole server side of the shop.
+ *
+ * The site itself is static files; Cloudflare serves those directly and this
+ * code never runs for them. It runs only for the three things a static file
+ * cannot do (see `run_worker_first` in wrangler.toml):
+ *
+ *   POST /api/checkout   turn a cart into a Stripe Checkout page
+ *   POST /api/webhook    Stripe telling us an order was paid
+ *   POST /api/contact    the custom-request and message forms
+ *
+ * Written against the plain Workers API — no framework — so there is nothing
+ * to upgrade here but Stripe's SDK.
+ */
+import { checkout } from './checkout.ts';
+import { contact } from './contact.ts';
+import type { Env } from './env.ts';
+import { isCrossSite, json } from './http.ts';
+import { webhook } from './webhook.ts';
+
+type Handler = (request: Request, env: Env) => Promise<Response>;
+
+interface Route {
+  handler: Handler;
+  /** Called by browsers on this site only. The webhook is called by Stripe. */
+  sameSiteOnly: boolean;
+}
+
+export const ROUTES: Record<string, Route> = {
+  '/api/checkout': { handler: checkout, sameSiteOnly: true },
+  '/api/contact': { handler: contact, sameSiteOnly: true },
+  '/api/webhook': { handler: webhook, sameSiteOnly: false },
+};
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    const route = ROUTES[pathname];
+
+    if (!route) {
+      // Not ours. Under /api/ that is a mistake; anything else is a page.
+      return pathname.startsWith('/api/') ? json({ error: 'Not found.' }, 404) : env.ASSETS.fetch(request);
+    }
+    if (request.method !== 'POST') {
+      return new Response(null, { status: 405, headers: { allow: 'POST' } });
+    }
+    if (route.sameSiteOnly && isCrossSite(request)) {
+      return json({ error: 'Cross-site requests are not accepted.' }, 403);
+    }
+
+    try {
+      return await route.handler(request, env);
+    } catch (err) {
+      console.error(`${pathname} failed`, err);
+      return json({ error: 'Something went wrong. Please try again.' }, 500);
+    }
+  },
+};

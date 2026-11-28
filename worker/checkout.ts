@@ -1,11 +1,10 @@
-export const prerender = false;
-
-import type { APIRoute } from 'astro';
 import Stripe from 'stripe';
-import catalog from '../../generated/catalog.json' with { type: 'json' };
-import type { CatalogEntry } from '../../lib/catalog.ts';
-import { planCheckout, soldKey } from '../../lib/checkout.ts';
-import { SHIPPING } from '../../lib/shipping.ts';
+import catalog from '../src/generated/catalog.json' with { type: 'json' };
+import type { CatalogEntry } from '../src/lib/catalog.ts';
+import { planCheckout, soldKey } from '../src/lib/checkout.ts';
+import { SHIPPING } from '../src/lib/shipping.ts';
+import type { Env } from './env.ts';
+import { json } from './http.ts';
 
 /**
  * Creates a Stripe Checkout Session. All pricing and shipping rules are in
@@ -13,18 +12,10 @@ import { SHIPPING } from '../../lib/shipping.ts';
  * world — the sold-since-last-build check and the call to Stripe.
  *
  * The catalogue is a JSON file frozen before the build, not a live read of the
- * content: a Worker has no filesystem, and importing the Keystatic reader here
- * would bundle `readdir` into it and fail every checkout at runtime.
+ * content: a Worker has no filesystem.
  */
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  });
-
-export const POST: APIRoute = async ({ request, locals }) => {
-  const env = (locals as any)?.runtime?.env ?? {};
-  const secret = env.STRIPE_SECRET_KEY ?? import.meta.env.STRIPE_SECRET_KEY;
+export async function checkout(request: Request, env: Env): Promise<Response> {
+  const secret = env.STRIPE_SECRET_KEY;
 
   let payload: unknown;
   try {
@@ -62,4 +53,4 @@ export const POST: APIRoute = async ({ request, locals }) => {
     console.error('checkout failed', err);
     return json({ error: 'Could not start checkout. Please try again.' }, 502);
   }
-};
+}

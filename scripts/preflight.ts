@@ -149,10 +149,9 @@ if (existsSync(robotsPath)) {
   }
 }
 
-// 6b. The Worker bundle must not be published as a public static asset.
-const assetsIgnore = join(ROOT, 'dist/.assetsignore');
-if (existsSync(join(ROOT, 'dist')) && !existsSync(assetsIgnore)) {
-  fail.push('dist/.assetsignore missing — the Worker bundle would be publicly downloadable. Rebuild.');
+// 6b. Nothing private may sit in the folder that is published as-is.
+for (const name of ['.dev.vars', '.env', 'wrangler.toml', '_worker.js']) {
+  if (existsSync(join(ROOT, 'dist', name))) fail.push(`dist/${name} would be publicly downloadable. Remove it and rebuild.`);
 }
 
 if (warn.length) {

@@ -88,10 +88,9 @@ const variant = fields.object(
 --------------------------------------------------------------------------- */
 
 export default config({
-  storage:
-    process.env.NODE_ENV === 'development'
-      ? { kind: 'local' }
-      : { kind: 'github', repo: { owner: 'ferncabrera', name: 'boldermade' } },
+  // The editor runs only in `npm run dev`, against the files in this checkout.
+  // Saving writes those files; publishing is an ordinary commit and push.
+  storage: { kind: 'local' },
 
   ui: {
     brand: { name: 'bolder' },
