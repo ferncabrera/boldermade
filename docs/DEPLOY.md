@@ -259,17 +259,37 @@ the holiday season; a quiet weekday morning.
 
 **On the day**
 
-- [ ] `npm run sync` — bring the repo level with Squarespace one last time; from here she edits only in the new editor
-- [ ] `npm run preflight` shows no warnings you have not accepted
-- [ ] In Cloudflare DNS: delete the `HTTPS` record on `@` (it hints Squarespace's addresses), and replace the four Squarespace `A` records on `@` with one proxied placeholder (`A @ 192.0.2.1`, orange cloud). Delete the `www` CNAME; the Worker's custom domain creates its own record
-- [ ] Add a Redirect Rule: hostname equals `boldermade.ca` → `https://www.boldermade.ca` + the path, 301, preserve query string
-- [ ] Uncomment the production `[[routes]]` block in `wrangler.toml`
-- [ ] Set `DEPLOY_TARGET` to `production`; push
+The order matters. Done this way nothing is unreachable at any point: the
+Squarespace site keeps answering until the last visitor's DNS has moved.
+
+*Preparation — changes nothing a customer can see. Can be done days ahead.*
+
+- [ ] Cloudflare → SSL/TLS → Edge Certificates shows an **active** certificate covering `boldermade.ca` and `*.boldermade.ca`
+- [ ] From your machine: `npm run deploy`. With the production route still commented out, this creates the `boldermade` Worker with no address
+- [ ] Set its secrets: `npx wrangler secret put <NAME> --env=""` for each row in [Secrets](#secrets)
+- [ ] Stripe, live mode: add the webhook endpoint `https://www.boldermade.ca/api/webhook` (event `checkout.session.completed`) and set its signing secret
+- [ ] Stripe, live mode → Settings → Payment methods: cards, wallets and (if she wants it, as on Squarespace) Klarna **on**; anything that settles days later, such as pre-authorised debit, **off** — the site records a sale when the payment completes at checkout
+- [ ] Cloudflare → Rules → Redirect Rules: hostname equals `boldermade.ca` → `https://www.boldermade.ca` + the path, 301, preserve query string. It does nothing until the bare domain is proxied
+- [ ] Merge the pull request that uncomments the production `[[routes]]` block. While `DEPLOY_TARGET` is unset this only redeploys staging
+
+*The switch — about two minutes.*
+
+- [ ] `npm run sync`. If it reports differences, `npm run sync -- --write`, commit, and let that publish to staging first. **This is the last moment the script works**: once `www` moves, the Squarespace shop it reads from is no longer at that address. From here Samantha changes nothing on Squarespace
+- [ ] Set the repository variable `DEPLOY_TARGET` to `production`
+- [ ] Actions → Publish → **Run workflow** on `main`. The deploy attaches `www.boldermade.ca` to the Worker and replaces the Squarespace `CNAME` in the same step. **Do not delete the `www` record by hand first** — that is what would cause an outage
+- [ ] Immediately, on Squarespace: set the stock of each one-off piece still for sale to 0. For up to five minutes (the old record's lifetime; allow an hour) some visitors still reach Squarespace, and this stops the same ring being sold twice
+
+*Then, without hurry.*
+
+- [ ] The bare domain: edit **one** of the four `A` records on `@` to `192.0.2.1`, proxied (orange cloud); then delete the other three and the `HTTPS` record on `@`. Until you do, `boldermade.ca` still goes to Squarespace, which forwards to `www` — the new site — so nothing is broken in the meantime
 - [ ] `npm run verify:redirects -- https://www.boldermade.ca`
-- [ ] Buy the cheapest piece with a real card; watch it go Sold; refund it; put the stock back
+- [ ] Buy the cheapest piece with a real card; within a few minutes its page should say Sold on its own (the first real test of the stock commit); refund it in Stripe; ask Claude to put the stock back
 - [ ] Submit the custom-request form; confirm the email arrives
-- [ ] Submit `https://www.boldermade.ca/sitemap-index.xml` in Search Console
-- [ ] Take the Squarespace site private (do not cancel it yet)
+- [ ] Search Console: submit `https://www.boldermade.ca/sitemap-index.xml`
+- [ ] A day later: take the Squarespace site private. **Do not cancel the domain** — it is registered there; only the website plan goes, and not yet
+
+After the switch `main` publishes to production and staging stops updating by
+itself. To refresh staging, run `npm run deploy:staging` from your machine.
 
 **After**
 
@@ -279,8 +299,9 @@ the holiday season; a quiet weekday morning.
 
 ### Rollback
 
-Remove the custom domain from the Worker in the Cloudflare dashboard, switch
-the Redirect Rule off, and put back the Squarespace records, all DNS-only:
+Set `DEPLOY_TARGET` back to `staging`, remove the custom domain from the
+`boldermade` Worker in the Cloudflare dashboard, switch the Redirect Rule off,
+and put back the Squarespace records, all DNS-only:
 
 ```
 A      @    198.185.159.144, 198.185.159.145, 198.49.23.144, 198.49.23.145
