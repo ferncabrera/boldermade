@@ -10,6 +10,10 @@ checkout. Two people work here:
   Sold badge"). Say prices in dollars; write them in cents.
 - **Fern** is the engineer. The docs in `docs/` are for him.
 
+Samantha also changes the shop herself, in the editor at `/keystatic` on the
+site. Each Save there is a commit to `main` in her name. So **start from the
+latest `main` every time**: the content may have changed since you last looked.
+
 ## Changing what is in the shop
 
 Everything customers read is a file under `content/`. Edit those files; do not
@@ -26,6 +30,10 @@ put shop copy in templates.
 
 The fields and their meaning are defined in `keystatic.config.ts`. Copy the
 shape of an existing file rather than inventing one.
+
+A file the editor has saved looks different from one written by hand: single
+quotes, long lines folded with `>-`, empty fields left out. Both are correct.
+Do not tidy one into the other — it only makes noise in the history.
 
 ### Rules that matter
 
@@ -100,7 +108,11 @@ appear.
   import the pure modules in `src/lib/` (`checkout.ts`, `stock.ts`, …) and
   `src/generated/*.json`, never `catalog.ts`, `content.ts` or `assets.ts`.
 - `src/generated/` is written by `build:catalog`. Do not edit or commit it.
-- The visual editor at `/keystatic` exists only in `npm run dev`.
+- The editor at `/keystatic` is built from `keystatic.config.ts`. In
+  `npm run dev` it saves to the files in the checkout. On the deployed site it
+  signs in with GitHub and each Save is a commit to `main`; the Worker's only
+  part is the sign-in (`worker/editor.ts`). A field added to
+  `keystatic.config.ts` appears in both.
 - `docs/DEVELOPMENT.md` has the rest.
 
 ## Never
@@ -109,3 +121,5 @@ appear.
 - Uncomment the production route in `wrangler.toml` or change `DEPLOY_TARGET`;
   that is the cutover, and it is Fern's to do from `docs/DEPLOY.md`.
 - Give the staging Worker a `GITHUB_TOKEN`.
+- Tell Samantha to create a branch in the editor. Her saves go to `main`; a
+  branch is never published.

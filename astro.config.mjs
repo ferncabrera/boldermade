@@ -2,19 +2,19 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import react from '@astrojs/react';
-import keystatic from '@keystatic/astro';
 import { cloudflareOutput } from './src/integrations/cloudflare-output.ts';
 import { devApi } from './src/integrations/dev-api.ts';
 import { iconsIntegration } from './src/integrations/icons.ts';
 
 export const SITE = 'https://www.boldermade.ca';
 
-// The editor and its React runtime exist only in `astro dev`. The built site
-// has no server-rendered routes at all, which is why it needs no adapter:
-// `astro build` writes plain files, and the three API endpoints are a separate
-// small Worker (worker/index.ts) that Wrangler bundles by itself.
-const dev = process.argv.includes('dev');
-
+// There is no adapter: `astro build` writes plain files, and everything that
+// must run per request is a small Worker (worker/index.ts) that Wrangler
+// bundles by itself. In `astro dev` the same Worker code is mounted in the dev
+// server (src/integrations/dev-api.ts).
+//
+// React is here for one page only — the editor at /keystatic — and is loaded
+// nowhere else.
 export default defineConfig({
   site: SITE,
   output: 'static',
@@ -30,10 +30,17 @@ export default defineConfig({
     iconsIntegration(),
     cloudflareOutput(),
     sitemap({
-      filter: (page) => !page.includes('/cart') && !page.includes('/checkout/'),
+      filter: (page) => !page.includes('/cart') && !page.includes('/checkout/') && !page.includes('/keystatic'),
       serialize: (item) => ({ ...item, lastmod: item.lastmod ?? new Date().toISOString() }),
     }),
-    ...(dev ? [react(), keystatic(), devApi()] : []),
+    react(),
+    devApi(),
   ],
+  vite: {
+    // The editor pulls in a few hundred modules. Naming it as an entry lets
+    // Vite prepare them once at startup instead of reloading the page as it
+    // discovers them.
+    optimizeDeps: { entries: ['src/pages/**/*.astro', 'src/components/Editor.tsx', 'keystatic.config.ts'] },
+  },
   build: { inlineStylesheets: 'auto' },
 });

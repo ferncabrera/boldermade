@@ -10,7 +10,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, checkout, forms, tests | ✅ 71 unit + 85 browser tests pass, locally and on GitHub |
+| Site, checkout, forms, editor, tests | ✅ 77 unit + 93 browser tests pass, locally and on GitHub |
 | Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
@@ -20,6 +20,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 | Stripe (sandbox), Resend | ✅ working locally: checkout, webhook, sold-out guard and order email verified by Fern |
 | Staging | ✅ `boldermade-staging` deployed to `staging.boldermade.ca` on 28 Nov (first deploy: 3m14s from merge) |
 | Staging secrets, sandbox webhook, checkout test on staging | ❌ next — steps 5–7 below |
+| The editor's sign-in (a GitHub App and three secrets) | ❌ not set up — [How the shop is edited](#how-the-shop-is-edited). Until it is, `/keystatic` shows a sign-in button that goes nowhere |
 | Production | ❌ not deployed; its route is commented out |
 
 Stripe has been exercised for real, locally, and the deploy to Cloudflare has
@@ -63,6 +64,7 @@ Before cutover it stays unset. Setting it to `production` is part of cutover.
 | Variable, optional | `PUBLIC_TURNSTILE_SITE_KEY` | spam check on the forms |
 | Variable, optional | `PUBLIC_CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics (production builds only) |
 | Variable, optional | `PUBLIC_GSC_VERIFICATION` | Search Console, if you verify by meta tag rather than DNS |
+| Variable, optional | `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` | the editor's GitHub App, by the name in its address; only used to link to its install page |
 
 Without the two secrets the workflow still runs every check and skips the
 deploy with a notice.
@@ -152,6 +154,9 @@ npx wrangler secret put <NAME> --env=""          # production
 | `RESEND_API_KEY` | ✓ | ✓ | Resend → API keys |
 | `ORDER_NOTIFY_EMAIL` | your address | Samantha's | — |
 | `TURNSTILE_SECRET_KEY` | optional | recommended | Cloudflare → Turnstile |
+| `KEYSTATIC_GITHUB_CLIENT_ID` | ✓ | same value | the editor's GitHub App — [below](#how-the-shop-is-edited) |
+| `KEYSTATIC_GITHUB_CLIENT_SECRET` | ✓ | same value | the same app |
+| `KEYSTATIC_SECRET` | any long random text | a different one | `openssl rand -hex 32` |
 | `GITHUB_TOKEN` | **never** | ✓ | see below |
 
 ### `GITHUB_TOKEN` — how a sale marks the piece sold
@@ -217,27 +222,142 @@ happen.
 
 ## How the shop is edited
 
-There is no admin page on the deployed site and no login to maintain. Content
-is files in this repository, and a change is a commit:
+Content is files in this repository, and a change is a commit to `main`. There
+are three ways to make one, and they all write the same files:
 
-- **Samantha** asks Claude ([EDITING.md](EDITING.md)). She needs a GitHub
-  account with write access to this repository and a Claude account connected
-  to it. `CLAUDE.md` gives the session the rules.
-- **You** can do the same, edit the files directly, or run `npm run dev` and
-  use the form-based editor at `/keystatic`, which writes the same files.
+- **The editor**, at `/keystatic` on the site. A form for every piece, page,
+  policy and shipping option. Samantha signs in with her GitHub account; each
+  **Save** is a commit to `main` in her name, and the publish workflow takes it
+  from there. This is her main route ([EDITING.md](EDITING.md)).
+- **Asking Claude**, for anything the forms make tedious (twenty prices at
+  once) or cannot do. `CLAUDE.md` gives the session the rules.
+- **By hand**, or `npm run dev` and the same editor at
+  `localhost:4321/keystatic`, where Save writes to your checkout and nothing is
+  committed.
 
-Either way the publish workflow checks the content before building, so a wrong
-price or stock value stops there rather than reaching the shop.
+Whichever is used, the publish workflow checks the content before building, so
+a wrong price or stock value stops there rather than reaching the shop. The
+editor's forms refuse the common ones (a price typed in dollars, a stock that
+is not a number) before Save.
 
-A browser-based editor for Samantha (Keystatic's GitHub mode) was built and
-then removed on 28 November: it needs a GitHub App, OAuth secrets on the Worker
-and server-rendered routes, and assisted editing covers the same ground. If it
-is ever wanted back, the content model in `keystatic.config.ts` is unchanged;
-what is missing is a page and an OAuth route to host it.
+### What the editor is, and is not
 
-> **Try before relying on it:** sending photos to a Claude session and having
-> them saved into `src/assets` has not been done yet. Do it once with Samantha
-> on a draft piece.
+- One static page (`src/pages/keystatic.astro`) and a 2.7 MB script that only
+  that page loads. No shop page links to it, it is `noindex`, and `robots.txt`
+  disallows it.
+- Once signed in, the browser talks to GitHub directly. The Worker's part is
+  three small requests under `/api/keystatic/github/` — start the sign-in,
+  finish it, renew it — using Keystatic's own handler (`worker/editor.ts`).
+  The Worker never reads or writes content.
+- **Who may edit is decided by GitHub**, not by this site: a person needs write
+  access to this repository. Anyone can load the page and press "Log in with
+  GitHub"; without that access they reach a "repository not found" screen.
+- The editor on staging and the editor on the live site are the same thing:
+  both save to `main` of this repository. There is one set of content.
+
+### Setting it up — once
+
+**1. Create a GitHub App.** Signed in as the repository's owner: GitHub →
+Settings → Developer settings → GitHub Apps → **New GitHub App**.
+
+| Field | Value |
+|---|---|
+| GitHub App name | anything unused, e.g. `bolder editor` |
+| Homepage URL | `https://www.boldermade.ca/keystatic` |
+| Callback URL — add both | `https://staging.boldermade.ca/api/keystatic/github/oauth/callback` and `https://www.boldermade.ca/api/keystatic/github/oauth/callback` |
+| Expire user authorization tokens | **on** (the default). Sign-in fails with "Authorization failed" if it is off |
+| Request user authorization (OAuth) during installation | on |
+| Webhook → Active | **off** |
+| Repository permissions | **Contents: Read and write**, **Pull requests: Read-only**, Metadata: Read-only (set for you). Nothing else |
+| Where can this GitHub App be installed? | **Any account** |
+
+"Any account" is deliberate. Since June 2025 a private app owned by a personal
+account can only be signed into by that account
+([GitHub changelog](https://github.blog/changelog/2025-06-24-security-updates-for-apps-and-api-access)),
+so Samantha could not use it. A public app grants nothing by itself: a sign-in can only reach a
+repository where the app is installed *and* which that person can already
+write to.
+
+**2. From the app's page:** copy the **Client ID**, press **Generate a new
+client secret** and copy it (shown once), and note the app's short name — the
+last part of its public address, `github.com/apps/<this>`.
+
+**3. Install it:** the app's page → **Install App** → the account that owns
+this repository → **Only select repositories** → `boldermade`.
+
+**4. Give both Workers the three secrets** (never in a file, never in chat):
+
+```bash
+npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_ID --env staging
+npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_SECRET --env staging
+openssl rand -hex 32          # copy the output…
+npx wrangler secret put KEYSTATIC_SECRET --env staging    # …and paste it here
+```
+
+Repeat with `--env=""` for production once that Worker exists (cutover
+preparation). The client ID and secret are the same for both; generate a
+separate `KEYSTATIC_SECRET` for each. A secret takes effect at once — no deploy.
+
+**5. Set the repository variable `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG`** to the
+short name from step 2 (GitHub → Settings → Secrets and variables → Actions →
+Variables). The editor works without it, but if the app is ever not installed
+on the repository, the "install it" links the editor shows go nowhere. It is
+read at build time, so it takes effect on the next publish.
+
+**6. Samantha:** a GitHub account, invited to this repository with the
+**Write** role (Settings → Collaborators). To use the editor on *staging* she
+must also be on the Cloudflare Access list for `staging.boldermade.ca`; the
+live site needs neither.
+
+**7. Do not require pull requests on `main`.** A branch rule that blocks direct
+pushes blocks her Save too.
+
+**Check it** with [VALIDATION.md](VALIDATION.md) §7: sign in on staging, change
+something, add a photo, and watch it publish. None of that has been run yet —
+it cannot be, without the app.
+
+### What happens when she presses Save
+
+1. A commit on `main`, authored by her GitHub account.
+2. The publish workflow: about three minutes to appear.
+3. If a check fails — a sale price above the price, say — nothing is deployed
+   and the shop stays exactly as it was. GitHub emails *her* that the run
+   failed, in its own words, which will mean nothing to her; EDITING.md tells
+   her to forward it to you or ask Claude. Until the content is fixed, later
+   saves do not publish either, because every run checks all of it.
+
+Things to know:
+
+- **A new photo is committed as uploaded**, then shrunk by the workflow in a
+  second commit (`Shrink uploaded photos`) about a minute later. The original,
+  with its location data, stays in this repository's history. The repository
+  is private; keep it that way.
+- **"Create a new branch to save changes" is the one trap.** Other commits land
+  on `main` while she works: that shrink commit, and the stock commit when
+  something sells. If they touched a *different* piece the editor quietly
+  saves on top of them. If they touched the piece she has open — she adds
+  photos, saves, then fixes a typo on the same screen a minute later — the
+  editor says *"This entry has been updated since it was opened. Create a new
+  branch to save changes."* A branch is never published, and the editor stays
+  on it afterwards. EDITING.md tells her to cancel and reload instead. If she
+  does create one: merge it into `main` (the editor's branch menu has **Create
+  pull request**), then have her pick `main` again in that menu and delete the
+  branch. This reading comes from Keystatic's source; how often it bites has
+  not been seen, and VALIDATION.md §7 tries exactly this.
+- **The editor rewrites a file in its own style** when it saves: single quotes,
+  long lines folded, empty fields dropped. That is harmless — both styles are
+  read the same, and `recordSale` edits either without touching the rest.
+- **There is no preview.** Save publishes. For a new piece she can leave
+  *Status* on Draft until she is ready; for a page there is no draft.
+- **Signing out** is "Log out" in the editor's menu. GitHub's sign-in token
+  lasts eight hours and the editor renews it by itself for up to six months.
+
+### To switch the editor off
+
+Delete the three `KEYSTATIC_*` secrets from a Worker
+(`npx wrangler secret delete …`). The page still loads; its sign-in button
+answers "not set up yet" and nothing can be saved from it. Uninstalling the
+GitHub App does the same for both Workers at once.
 
 ---
 
@@ -252,10 +372,11 @@ the holiday season; a quiet weekday morning.
 - [ ] Real shipping rates entered; "provisional" unticked
 - [ ] Policies and sizing page signed off; "Still a draft" unticked on each
 - [ ] Lead time filled in on made-to-order rings
-- [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`)
+- [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`, the three `KEYSTATIC_*`)
 - [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
 - [ ] Search Console property verified by DNS; current rankings exported as a baseline
-- [ ] Samantha has made a change by asking Claude — including one with a photo — and watched it appear on staging
+- [ ] Samantha has signed in to the editor on staging and made a change herself — including one with a photo from her phone — and watched it appear
+- [ ] She has also made one change by asking Claude, so she knows the second route
 
 **On the day**
 

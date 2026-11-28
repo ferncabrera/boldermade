@@ -34,7 +34,7 @@
 > | Staging by `NOINDEX` build on the same Worker | A separate staging Worker, address and KV | A staging deploy after launch would have de-indexed the live shop |
 > | Page copy in templates | Every page is a content file | The brief asked for it; the first build did not deliver it |
 > | Astro with the Cloudflare adapter; API routes as Astro endpoints (§4, §5.3) | A plain static Astro build and a standalone Worker for the three endpoints | From v13 the adapter runs dev and on-demand routes inside Cloudflare's runtime, where the local editor cannot reach the content files. Removing it was simpler than working around it |
-> | Samantha edits in Keystatic at `/keystatic`, signing in with GitHub (§5.2, §9) | The editor is local-only; Samantha edits by asking Claude, and every change is checked before it is built | A deployed editor needs a GitHub App, OAuth secrets and server-rendered routes. Assisted editing covers the same ground with nothing to host |
+> | Keystatic at `/keystatic` as server-rendered routes (§5.2, §9) | The same editor, signing in with GitHub, but as one static page plus a sign-in route in the Worker. Asking Claude is the second way to edit. Every change is checked before it is built, whoever makes it | The editor is a browser application; only its sign-in needs a server. That needs no adapter |
 >
 > Current state, how to run it and what is left: [README.md](../README.md).
 > How to deploy and cut over: [DEPLOY.md](DEPLOY.md).

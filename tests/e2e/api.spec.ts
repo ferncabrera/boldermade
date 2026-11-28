@@ -76,12 +76,6 @@ test.describe('who may call the API', () => {
     expect(unknown.status()).toBe(404);
     expect(unknown.headers()['content-type']).toContain('application/json');
   });
-
-  test('there is no editor or admin page on the deployed site', async ({ request }) => {
-    for (const path of ['/keystatic', '/keystatic/collection/products', '/api/keystatic/tree']) {
-      expect((await request.get(path)).status(), path).toBe(404);
-    }
-  });
 });
 
 /**
