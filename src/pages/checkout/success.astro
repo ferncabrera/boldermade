@@ -1,0 +1,24 @@
+---
+import PageLayout from '../../layouts/PageLayout.astro';
+---
+
+<PageLayout
+  title="Thank you"
+  eyebrow="order confirmed"
+  description="Your bolder order is confirmed."
+  path="/checkout/success"
+  noindex
+>
+  <Fragment slot="lede">Your order is in. A receipt is on its way to your inbox.</Fragment>
+  <p>I’ll email you when your ring ships.</p>
+  <p class="actions"><a class="btn btn--outline btn--lg" href="/shop">Back to the shop</a></p>
+</PageLayout>
+
+<script>
+  import { clearCart } from '../../lib/cart.ts';
+  clearCart();
+</script>
+
+<style>
+  .actions { margin-top: var(--s-5); }
+</style>

@@ -1,0 +1,84 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import Img from '../components/Img.astro';
+import MessageForm from '../components/MessageForm.astro';
+import { getAbout, paragraphs } from '../lib/content.ts';
+import { breadcrumbLd } from '../lib/seo.ts';
+
+const about = await getAbout();
+
+const jsonLd = [
+  breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'FAQ + About', path: '/about' }]),
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: about.faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+    })),
+  },
+];
+---
+
+<PageLayout
+  title={about.seoTitle || 'FAQ + About'}
+  heading={about.faqHeading}
+  description={about.seoDescription}
+  path="/about"
+  jsonLd={jsonLd}
+  width="wide"
+>
+  <div class="about">
+    <dl class="faq">
+      {about.faqs.map((f) => (
+        <div class="faq__item">
+          <dt class="faq__q">{f.question}</dt>
+          <dd class="faq__a">{paragraphs(f.answer).map((p) => <p>{p}</p>)}</dd>
+        </div>
+      ))}
+    </dl>
+
+    {about.photos.length > 0 && (
+      <div class="about__photos">
+        {about.photos.map((p) => (
+          <Img src={p.src} alt={p.alt} widths={[480, 720, 960]} sizes="(min-width: 60rem) 30vw, 100vw" />
+        ))}
+      </div>
+    )}
+  </div>
+
+  {about.bio && (
+    <section class="bio" id="about">
+      <h2>{about.bioHeading}</h2>
+      {paragraphs(about.bio).map((p) => <p>{p}</p>)}
+    </section>
+  )}
+
+  <section class="reach" id="reach">
+    <h2>{about.reachHeading}</h2>
+    {about.reachBody && <p>{about.reachBody}</p>}
+    <MessageForm />
+  </section>
+</PageLayout>
+
+<style>
+  .about { display: grid; gap: var(--s-7); align-items: start; }
+  @media (min-width: 60rem) {
+    .about { grid-template-columns: minmax(0, var(--w-prose)) minmax(0, 1fr); gap: var(--s-8); }
+    .about__photos { position: sticky; top: 6rem; }
+  }
+
+  .about__photos { display: grid; gap: var(--s-4); }
+  .about__photos :global(img) { width: 100%; height: auto; border-radius: var(--r-md); }
+
+  .faq { margin: 0; }
+  .faq__item { border-top: 1px solid var(--c-border); padding-block: var(--s-5); }
+  .faq__item:last-child { border-bottom: 1px solid var(--c-border); }
+  .faq__q { font-family: var(--font-display); font-size: var(--t-md); color: var(--c-text-strong); margin-bottom: var(--s-2); }
+  .faq__a { margin: 0; }
+
+  .bio, .reach { margin-top: var(--s-section); max-width: var(--w-prose); }
+  .bio h2, .reach h2 { font-size: var(--t-lg); margin-bottom: var(--s-4); }
+  .reach :global(form) { margin-top: var(--s-5); }
+</style>

@@ -1,0 +1,147 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import Img from '../components/Img.astro';
+import Turnstile from '../components/Turnstile.astro';
+import { getCustoms, paragraphs } from '../lib/content.ts';
+import { breadcrumbLd } from '../lib/seo.ts';
+import { METALS, SOURCES } from '../lib/contact.ts';
+
+const customs = await getCustoms();
+---
+
+<PageLayout
+  title={customs.seoTitle || 'Customs'}
+  heading={customs.heading}
+  description={customs.seoDescription}
+  path="/custom-work"
+  jsonLd={[breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Customs', path: '/custom-work' }])]}
+  width="wide"
+>
+  {customs.note && <Fragment slot="lede">{customs.note}</Fragment>}
+
+  <div class="customs">
+    <div class="customs__side">
+      {customs.gallery.length > 0 && (
+        <ul class="customs__gallery" role="list">
+          {customs.gallery.map((p) => (
+            <li><Img src={p.src} alt={p.alt} widths={[320, 480, 720]} sizes="(min-width: 60rem) 22vw, 45vw" /></li>
+          ))}
+        </ul>
+      )}
+
+      {customs.notes.length > 0 && (
+        <dl class="customs__notes">
+          {customs.notes.map((n) => (
+            <>
+              <dt>{n.question}</dt>
+              <dd>{paragraphs(n.answer).map((p) => <p>{p}</p>)}</dd>
+            </>
+          ))}
+        </dl>
+      )}
+    </div>
+
+    <!-- Fields, labels and helper text follow Samantha's own form. -->
+    <form class="form" data-contact-form data-kind="custom" novalidate>
+      <div class="form__row-2">
+        <div class="field">
+          <label class="field__label" for="firstName">First name <span class="field__hint">(required)</span></label>
+          <input class="input" id="firstName" name="firstName" type="text" autocomplete="given-name" required />
+        </div>
+        <div class="field">
+          <label class="field__label" for="lastName">Last name</label>
+          <input class="input" id="lastName" name="lastName" type="text" autocomplete="family-name" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="email">Email <span class="field__hint">(required)</span></label>
+        <input class="input" id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-help" />
+        <p class="field__help" id="email-help">How I will reach out regarding your order request.</p>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="size">Ring size <span class="field__hint">(required)</span></label>
+        <input class="input" id="size" name="size" type="text" required aria-describedby="size-help" />
+        <p class="field__help" id="size-help">If pendant, ‘NA’. <a href="/sizing">How to measure</a></p>
+      </div>
+
+      <fieldset class="choices" data-required-group aria-describedby="metal-help">
+        <legend class="field__label">Silver or gold? <span class="field__hint">(required)</span></legend>
+        {METALS.map((metal) => (
+          <label class="choice"><input type="checkbox" name="metals" value={metal} />{metal}</label>
+        ))}
+        <p class="field__help" id="metal-help">
+          Please note that all rings are cast in solid metals unless requested otherwise.
+        </p>
+      </fieldset>
+
+      <div class="field">
+        <label class="field__label" for="idea">What are you looking for? <span class="field__hint">(required)</span></label>
+        <textarea class="textarea" id="idea" name="idea" rows="5" required aria-describedby="idea-help"
+          placeholder="Chunky, asymmetrical, textured, large stone, etc"></textarea>
+        <p class="field__help" id="idea-help">
+          I am always happy to freestyle, but let me know if you have a style in mind.
+        </p>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="photos">Inspiration image/drawing(s)</label>
+        <input class="input input--file" id="photos" name="photos" type="file" accept="image/*" multiple aria-describedby="photos-help" />
+        <p class="field__help" id="photos-help">Up to 3 pictures.</p>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="heard">How did you hear about bolder? <span class="field__hint">(required)</span></label>
+        <select class="select" id="heard" name="heard" required>
+          <option value="" disabled selected>Select an option</option>
+          {SOURCES.map((source) => <option>{source}</option>)}
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="message">Message</label>
+        <textarea class="textarea" id="message" name="message" rows="3"></textarea>
+      </div>
+
+      <div class="form__trap" aria-hidden="true">
+        <label for="company">Company</label>
+        <input id="company" name="company" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <Turnstile />
+
+      <div><button type="submit" class="btn btn--primary btn--lg">Submit</button></div>
+      <p class="form__status" data-form-status hidden role="status"></p>
+    </form>
+  </div>
+</PageLayout>
+
+<style>
+  .customs { display: grid; gap: var(--s-7); }
+
+  .customs__gallery {
+    list-style: none; margin: 0 0 var(--s-6); padding: 0;
+    columns: 2; column-gap: var(--s-3);
+  }
+  .customs__gallery li { break-inside: avoid; margin-bottom: var(--s-3); }
+  .customs__gallery :global(img) { width: 100%; height: auto; border-radius: var(--r-md); }
+
+  .customs__notes { margin: 0; }
+  .customs__notes dt { font-family: var(--font-display); color: var(--c-text-strong); margin-bottom: var(--s-1); }
+  .customs__notes dd { margin: 0 0 var(--s-5); font-size: var(--t-sm); }
+  .customs__notes dd:last-child { margin-bottom: 0; }
+
+  /* The form comes first on small screens — it is why people came. */
+  .customs__side { order: 2; }
+
+  @media (min-width: 60rem) {
+    .customs { grid-template-columns: minmax(0, 1fr) minmax(0, var(--w-form)); gap: var(--s-8); align-items: start; }
+    .customs__side { order: 0; }
+  }
+</style>
+
+<script>
+  import { wireContactForm } from '../lib/contact-form.ts';
+  document.querySelectorAll<HTMLFormElement>('[data-contact-form][data-kind="custom"]').forEach(wireContactForm);
+</script>

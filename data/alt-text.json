@@ -1,0 +1,17 @@
+{
+  "_comment": "First-photo description per piece, used by `npm run sync` only for photos it has never seen. Once a description is edited in the content file (or in Keystatic), that edit wins and this file is not consulted.",
+  "opal-shark-sz-10": "Silver ring set with a dark fossilised shark tooth above a triangular blue opal",
+  "jelly-bean-opal-ring-sz-7-25": "Slim silver ring with a long oval blue opal, worn on a ring finger",
+  "leap-ring-sz-10": "Silver band with a leaping rabbit carved in relief, worn on a finger",
+  "textured-citrine-sz-6": "Silver ring with a square orange citrine in a scalloped setting, held between finger and thumb",
+  "ruby-shark-sz-4-75": "925 silver ring with a fossilised shark tooth and a ruby cast in place",
+  "ruby-tiger-sz-9-5": "Silver ring with a claw-set red tiger's eye cabochon and a cast-in-place cubic zirconia",
+  "tri-boulder-opal-sz-9": "Silver ring with a rounded-triangle boulder opal, dark brown with flecks of green and purple",
+  "bolder-bird": "Silver signet ring with a rectangular face engraved with the bolder bird, a flower mark on each shoulder",
+  "drippy-honey": "Chunky silver ring with a square yellow stone held by melted-looking claws, worn on a ring finger",
+  "toad-ring": "Silver ring with a bumpy textured band and a cast-in-place cubic zirconia",
+  "traveling-stones-adjustable-sz-8-9-5": "Rustic silver ring with raw Australian sapphires cast in place and a flush-set green cubic zirconia",
+  "mirrored-teardrop-ring-sz-7": "Textured silver ring with an Australian opal doublet bordered by two marquise cubic zirconia",
+  "alien-ring": "Silver ring with a large purple-blue boulder opal, a smaller green opal above it and three small purple stones cast into the band",
+  "amethyst-letter-pendant": "Silver envelope-shaped pendant sealed with a heart-cut amethyst, worn on a paperclip chain"
+}

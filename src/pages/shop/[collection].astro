@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ShopListing from '../../components/ShopListing.astro';
+import { getPublishedProducts, getCollections, sortForShop, type Product, type ShopCollection } from '../../lib/catalog.ts';
+import { breadcrumbLd } from '../../lib/seo.ts';
+
+/* One page per collection, at the same address Squarespace used:
+   /shop/before-the-melt-sale. */
+export async function getStaticPaths() {
+  const [products, collections] = await Promise.all([getPublishedProducts(), getCollections()]);
+  return collections.map((collection) => ({
+    params: { collection: collection.slug },
+    props: {
+      collection,
+      collections,
+      products: sortForShop(products.filter((p) => p.collections.includes(collection.slug))),
+    },
+  }));
+}
+
+interface Props { collection: ShopCollection; collections: ShopCollection[]; products: Product[] }
+const { collection, collections, products } = Astro.props;
+const path = `/shop/${collection.slug}`;
+---
+
+<BaseLayout
+  title={collection.seoTitle || collection.title}
+  description={collection.seoDescription || `${collection.title} — handmade bolder pieces from Toronto. Prices in CAD, shipping worldwide.`}
+  path={path}
+  jsonLd={[
+    breadcrumbLd([
+      { name: 'Home', path: '/' },
+      { name: 'Shop', path: '/shop' },
+      { name: collection.title, path },
+    ]),
+  ]}
+>
+  <ShopListing
+    heading={collection.title}
+    eyebrow="shop"
+    intro={collection.description}
+    products={products}
+    collections={collections}
+    current={collection.slug}
+  />
+</BaseLayout>

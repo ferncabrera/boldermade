@@ -1,0 +1,33 @@
+---
+import type { Product } from '../lib/catalog.ts';
+import ProductCard from './ProductCard.astro';
+
+interface Props {
+  products: Product[];
+  /** How many cards load eagerly (those likely above the fold). */
+  eagerCount?: number;
+}
+const { products, eagerCount = 4 } = Astro.props;
+---
+
+<ul class="grid" role="list">
+  {products.map((p, i) => (
+    <li><ProductCard product={p} eager={i < eagerCount} /></li>
+  ))}
+</ul>
+
+<style>
+  /* Explicit column counts rather than auto-fill: 2 / 3 / 4 keeps rows full at
+     the catalogue sizes this shop actually has, where auto-fill left a
+     five-wide row with three orphans beneath it. */
+  .grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-5) var(--s-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (min-width: 40rem) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6) var(--s-4); } }
+  @media (min-width: 64rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+</style>

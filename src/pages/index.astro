@@ -1,0 +1,136 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProductGrid from '../components/ProductGrid.astro';
+import Img from '../components/Img.astro';
+import Price from '../components/Price.astro';
+import { getPublishedProducts } from '../lib/catalog.ts';
+import { getHome, paragraphs } from '../lib/content.ts';
+import { GALLERY_WIDTHS } from '../lib/assets.ts';
+
+const home = await getHome();
+const available = (await getPublishedProducts()).filter((p) => !p.soldOut);
+/* Eight fills the 4-, 3- and 2-column grids without leaving a lone card. */
+const featured = available.slice(0, 8);
+
+/* The hero shows Samantha's own photograph when she has set one; otherwise it
+   features the first piece that can actually be bought. */
+const lead = available[0];
+const hero = home.heroImage ?? lead?.images[0];
+const heroIsProduct = !home.heroImage && Boolean(lead);
+---
+
+<BaseLayout
+  title={home.seoTitle || 'bolder'}
+  description={home.seoDescription}
+  path="/"
+>
+  <section class="hero">
+    <div class="container container--wide hero__inner">
+      <div class="hero__copy">
+        {home.eyebrow && <p class="eyebrow">{home.eyebrow}</p>}
+        <h1 class="hero__title">{home.headline}</h1>
+        {home.subline && <p class="hero__subline">{home.subline}</p>}
+        <div class="hero__actions">
+          <a class="btn btn--primary btn--lg" href="/shop">Shop bolder</a>
+          <a class="btn btn--outline btn--lg" href="/custom-work">Request a custom</a>
+        </div>
+      </div>
+
+      {hero && (
+        <a class="hero__feature" href={heroIsProduct ? `/shop/p/${lead!.slug}` : '/shop'}>
+          <Img src={hero.src} alt={hero.alt} widths={GALLERY_WIDTHS} sizes="(min-width: 56rem) 50vw, 100vw" eager />
+          {heroIsProduct && (
+            <span class="hero__caption">
+              <span class="hero__caption-title">{lead!.displayTitle}</span>
+              <Price price={lead!.fromPrice} size="sm" />
+            </span>
+          )}
+        </a>
+      )}
+    </div>
+  </section>
+
+  <section class="section container container--wide">
+    <header class="section-head">
+      <h2>shop bolder</h2>
+      <a class="section-head__more" href="/shop">View all</a>
+    </header>
+    <ProductGrid products={featured} />
+  </section>
+
+  {home.storyBody && (
+    <section class="section container container--wide">
+      <div class="story">
+        {home.storyHeading && <h2 class="story__title">{home.storyHeading}</h2>}
+        {paragraphs(home.storyBody).map((p) => <p>{p}</p>)}
+        <a class="story__link" href="/about">More questions, answered</a>
+      </div>
+    </section>
+  )}
+</BaseLayout>
+
+<style>
+  .hero { border-bottom: 1px solid var(--c-border); }
+
+  .hero__inner {
+    display: grid;
+    gap: var(--s-6);
+    padding-block: clamp(2rem, 1rem + 4vw, 4.5rem);
+    align-items: center;
+  }
+
+  .hero__title { font-size: var(--t-3xl); max-width: 14ch; margin-block: var(--s-4) var(--s-3); }
+  .hero__subline { font-size: var(--t-md); color: var(--c-text-muted); margin-bottom: var(--s-6); }
+  .hero__actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+
+  .hero__feature {
+    position: relative;
+    display: block;
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    background: var(--c-bg-sunken);
+    aspect-ratio: 3 / 2;
+    text-decoration: none;
+  }
+  .hero__feature :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--d-slow) var(--e-out);
+  }
+  .hero__feature:hover :global(img) { transform: scale(1.02); }
+
+  .hero__caption {
+    position: absolute;
+    inset-inline-start: var(--s-4);
+    inset-block-end: var(--s-4);
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-3);
+    padding: var(--s-2) var(--s-4);
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--c-bg) 92%, transparent);
+    backdrop-filter: blur(8px);
+    font-size: var(--t-sm);
+  }
+  .hero__caption-title { font-family: var(--font-display); color: var(--c-text-strong); }
+
+  @media (min-width: 56rem) {
+    .hero__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--s-8); }
+    .hero__feature { max-height: min(74vh, 44rem); width: 100%; }
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-4);
+    margin-bottom: var(--s-5);
+  }
+  .section-head__more { font-size: var(--t-sm); color: var(--c-text-muted); }
+  .section-head__more:hover { color: var(--c-text-strong); }
+
+  .story { max-width: var(--w-prose); padding-top: var(--s-section); border-top: 1px solid var(--c-border); }
+  .story__title { font-size: var(--t-lg); margin-bottom: var(--s-4); }
+  .story__link { font-size: var(--t-sm); text-decoration: underline; }
+</style>

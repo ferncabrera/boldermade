@@ -1,0 +1,64 @@
+/* Form controls. One definition, used by the add-to-cart size picker and the
+   custom-request form alike, so a restyle touches a single file. */
+
+.field { display: grid; gap: var(--s-2); }
+
+.field__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--c-text-strong);
+}
+
+.field__hint { font-size: var(--t-xs); font-weight: 400; color: var(--c-text-muted); }
+.field__hint--caps { text-transform: uppercase; letter-spacing: var(--ls-wide); }
+
+.field__help { margin: 0; font-size: var(--t-xs); color: var(--c-text-muted); }
+.field__help a { text-decoration: underline; }
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  font-size: var(--t-base);
+  line-height: 1.4;
+  transition: border-color var(--d-fast) var(--e-out);
+}
+.input:hover, .select:hover, .textarea:hover { border-color: var(--c-ink-500); }
+.input::placeholder, .textarea::placeholder { color: var(--c-ink-500); opacity: 1; }
+.textarea { resize: vertical; min-height: 8rem; }
+
+/* Checkbox / radio groups */
+.choices { display: grid; gap: var(--s-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.choices > legend { padding: 0; margin-bottom: var(--s-2); }
+.choice { display: flex; align-items: center; gap: var(--s-3); font-size: var(--t-base); }
+.choice input { width: 1.1rem; height: 1.1rem; accent-color: var(--c-action-bg); flex: none; }
+
+.form { display: grid; gap: var(--s-5); max-width: var(--w-form); }
+.form__row-2 { display: grid; gap: var(--s-4); grid-template-columns: 1fr 1fr; }
+@media (max-width: 30rem) { .form__row-2 { grid-template-columns: 1fr; } }
+
+.form__status { margin: 0; font-size: var(--t-sm); }
+.form__status[data-tone='ok']  { color: var(--c-text-strong); }
+.form__status[data-tone='err'] { color: var(--c-sale); }
+
+/* Honeypot: bots fill it, people never see it. */
+.form__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.input--file { padding: var(--s-2); font-size: var(--t-sm); }
+.input--file::file-selector-button {
+  margin-right: var(--s-3);
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-full);
+  background: var(--c-bg-raised);
+  font: inherit;
+  cursor: pointer;
+}

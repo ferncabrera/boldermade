@@ -1,0 +1,53 @@
+---
+import PageLayout from '../../layouts/PageLayout.astro';
+import Notice from '../../components/Notice.astro';
+import { getPolicy, POLICY_NAMES, type PolicyName } from '../../lib/content.ts';
+import { SHIPPING } from '../../lib/shipping.ts';
+import { formatPriceShort } from '../../lib/money.ts';
+
+// getStaticPaths is hoisted out of the frontmatter, so it can only see imports.
+export function getStaticPaths() {
+  return POLICY_NAMES.map((policy) => ({ params: { policy } }));
+}
+
+const name = Astro.params.policy as PolicyName;
+const policy = await getPolicy(name);
+const title = policy.seoTitle || name[0]!.toUpperCase() + name.slice(1);
+---
+
+<PageLayout title={title} description={policy.seoDescription} path={`/policies/${name}`}>
+  {policy.lede && <Fragment slot="lede">{policy.lede}</Fragment>}
+
+  {policy.draft && (
+    <Notice tone="draft"><p>This wording has not been signed off yet.</p></Notice>
+  )}
+
+  {name === 'shipping' && (
+    <>
+      {SHIPPING.provisional && (
+        <Notice tone="draft"><p>These rates are working defaults, not confirmed rates.</p></Notice>
+      )}
+      <table class="data-table rates">
+        <thead>
+          <tr><th scope="col">Destination</th><th scope="col">Cost</th><th scope="col">Estimate</th></tr>
+        </thead>
+        <tbody>
+          {SHIPPING.zones.map((zone) => (
+            <tr>
+              <td>{zone.label}</td>
+              <td>{formatPriceShort(zone.rate)}</td>
+              <td>{zone.minDays}–{zone.maxDays} business days</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  )}
+
+  <div class="prose body" set:html={policy.bodyHtml} />
+</PageLayout>
+
+<style>
+  .rates { margin-block: var(--s-5); }
+  .body { margin-top: var(--s-5); }
+</style>

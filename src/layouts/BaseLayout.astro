@@ -1,0 +1,96 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import CartDrawer from '../components/CartDrawer.astro';
+import { getPublishedProducts } from '../lib/catalog.ts';
+import { getHome } from '../lib/content.ts';
+import { socialImage } from '../lib/assets.ts';
+import { safeJson } from '../lib/html.ts';
+import { buildSeo, canonical, organizationLd, websiteLd, type SeoInput } from '../lib/seo.ts';
+
+interface Props extends SeoInput {
+  jsonLd?: unknown[];
+}
+
+const { jsonLd = [], ...seoInput } = Astro.props;
+
+/* Pages without a photo of their own share the home hero, or failing that the
+   first purchasable piece. A real photograph beats a generic card, and it
+   cannot point at a file that does not exist. */
+const shareable =
+  (await getHome()).heroImage ??
+  (await getPublishedProducts()).find((p) => !p.soldOut && p.images[0])?.images[0];
+const shareUrl = shareable ? await socialImage(shareable.src) : '';
+const fallbackImage = shareUrl ? { url: canonical(shareUrl), alt: shareable!.alt } : undefined;
+
+const seo = buildSeo(seoInput, fallbackImage);
+
+/* NOINDEX=1 marks any non-production build. Belt and braces behind Cloudflare
+   Access: if the gate is misconfigured the pages still cannot be indexed. */
+const noindex = seo.noindex || process.env.NOINDEX === '1';
+
+const structured = [organizationLd(), websiteLd(), ...jsonLd];
+
+/* Optional, and only ever on the real site — staging traffic is not traffic.
+   Both are public values, set as build-time variables (docs/DEPLOY.md). */
+const live = process.env.NOINDEX !== '1';
+const analyticsToken = live ? import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN : undefined;
+const searchConsole = live ? import.meta.env.PUBLIC_GSC_VERIFICATION : undefined;
+---
+
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>{seo.title}</title>
+    <meta name="description" content={seo.description} />
+    <link rel="canonical" href={seo.canonical} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <meta property="og:type" content={seo.type} />
+    <meta property="og:site_name" content="bolder" />
+    <meta property="og:title" content={seo.title} />
+    <meta property="og:description" content={seo.description} />
+    <meta property="og:url" content={seo.canonical} />
+    {seo.image && <meta property="og:image" content={seo.image} />}
+    {seo.image && <meta property="og:image:alt" content={seo.imageAlt} />}
+    <meta property="og:locale" content="en_CA" />
+    <meta name="twitter:card" content={seo.image ? 'summary_large_image' : 'summary'} />
+
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    {/* Cut from the logo at build time — src/integrations/icons.ts */}
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {searchConsole && <meta name="google-site-verification" content={searchConsole} />}
+
+    {structured.map((ld) => (
+      <script is:inline type="application/ld+json" set:html={safeJson(ld)} />
+    ))}
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Header />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+    <CartDrawer />
+    {analyticsToken && (
+      <script
+        is:inline
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: analyticsToken })}
+      />
+    )}
+  </body>
+</html>
+
+<style>
+  main { flex: 1 0 auto; }
+</style>

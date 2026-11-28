@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.env
+.dev.vars
+.dev.vars.*
+.env.*
+!.env.example
+.DS_Store
+*.log
+
+# Test output
+test-results/
+playwright-report/
+
+# Frozen copies of the catalogue and shipping rates for the Worker.
+# Rebuilt from content/ before every dev, build and install.
+src/generated/
+
+# Cut from the logo when Astro starts (src/integrations/icons.ts).
+public/favicon.ico
+public/favicon.png
+public/apple-touch-icon.png

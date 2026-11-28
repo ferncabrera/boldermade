@@ -1,0 +1,15 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+---
+
+<PageLayout title="Cart" heading="Your cart" description="Your bolder cart." path="/cart" noindex>
+  <p>Your cart opens in a panel from any page.</p>
+  <p class="actions">
+    <button type="button" class="btn btn--primary btn--lg" data-cart-open>Open cart</button>
+    <a class="btn btn--outline btn--lg" href="/shop">Continue shopping</a>
+  </p>
+</PageLayout>
+
+<style>
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-5); }
+</style>

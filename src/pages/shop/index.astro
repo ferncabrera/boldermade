@@ -1,0 +1,18 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ShopListing from '../../components/ShopListing.astro';
+import { getPublishedProducts, getCollections, sortForShop } from '../../lib/catalog.ts';
+import { breadcrumbLd } from '../../lib/seo.ts';
+
+const products = sortForShop(await getPublishedProducts());
+const collections = await getCollections();
+---
+
+<BaseLayout
+  title="Shop"
+  description="Every bolder piece currently available — one-of-a-kind rings and made-to-order designs, handmade in Toronto. Prices in CAD, shipping worldwide."
+  path="/shop"
+  jsonLd={[breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }])]}
+>
+  <ShopListing heading="Shop" eyebrow="the experimental collection" products={products} collections={collections} />
+</BaseLayout>

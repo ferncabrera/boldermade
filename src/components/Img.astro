@@ -1,0 +1,44 @@
+---
+/**
+ * A responsive image from a repo photo path.
+ *
+ * If the file is missing — an entry was saved without its upload, or a photo
+ * was deleted by hand — it renders a neutral block instead of failing the
+ * build. `npm run preflight` is what refuses to ship that.
+ */
+import { responsive } from '../lib/assets.ts';
+
+interface Props {
+  src: string | undefined;
+  alt: string;
+  widths: number[];
+  sizes: string;
+  eager?: boolean;
+  class?: string;
+}
+
+const { src, alt, widths, sizes, eager = false, class: className } = Astro.props;
+const image = await responsive(src, widths);
+if (!image && src) console.warn(`[images] not found in repo: ${src}`);
+---
+
+{image ? (
+  <img
+    src={image.src}
+    srcset={image.srcset}
+    sizes={sizes}
+    alt={alt}
+    width={image.width}
+    height={image.height}
+    loading={eager ? 'eager' : 'lazy'}
+    fetchpriority={eager ? 'high' : undefined}
+    decoding="async"
+    class={className}
+  />
+) : (
+  <div class:list={['img-missing', className]} role="img" aria-label={alt}></div>
+)}
+
+<style>
+  .img-missing { background: var(--c-bg-sunken); width: 100%; height: 100%; min-height: 4rem; }
+</style>

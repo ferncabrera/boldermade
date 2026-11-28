@@ -1,0 +1,35 @@
+---
+/**
+ * The short "reach me?" form: an email address and a message. Samantha's site
+ * has it at the foot of the FAQ page; it posts to the same endpoint as the
+ * custom-request form, with `kind: "message"`.
+ */
+import Turnstile from './Turnstile.astro';
+---
+
+<form class="form" data-contact-form data-kind="message" novalidate>
+  <div class="field">
+    <label class="field__label" for="msg-email">Email <span class="field__hint">(required)</span></label>
+    <input class="input" id="msg-email" name="email" type="email" autocomplete="email" required />
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="msg-body">Message <span class="field__hint">(required)</span></label>
+    <textarea class="textarea" id="msg-body" name="message" rows="4" required></textarea>
+  </div>
+
+  <div class="form__trap" aria-hidden="true">
+    <label for="msg-company">Company</label>
+    <input id="msg-company" name="company" type="text" tabindex="-1" autocomplete="off" />
+  </div>
+
+  <Turnstile />
+
+  <div><button type="submit" class="btn btn--primary btn--lg">Submit</button></div>
+  <p class="form__status" data-form-status hidden role="status"></p>
+</form>
+
+<script>
+  import { wireContactForm } from '../lib/contact-form.ts';
+  document.querySelectorAll<HTMLFormElement>('[data-contact-form][data-kind="message"]').forEach(wireContactForm);
+</script>

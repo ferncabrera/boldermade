@@ -1,0 +1,394 @@
+---
+import { getPublishedProducts } from '../lib/catalog.ts';
+import { thumbnail } from '../lib/assets.ts';
+import { safeJson } from '../lib/html.ts';
+import { SHIPPING } from '../lib/shipping.ts';
+
+/* The cart stores only {slug, size, qty}. To render names, photos and prices
+   the drawer needs a small lookup table, shipped as inert JSON. It is DISPLAY
+   data: the checkout Worker resolves the real price server-side regardless.
+
+   `sizing` travels with it because only 'variants' rings price by size. An
+   'any'-size ring has one price while its cart line still carries the chosen
+   size — keying on size alone would miss and show $0. This must resolve the
+   same way /api/checkout does. */
+const products = await getPublishedProducts();
+const lookup = Object.fromEntries(
+  await Promise.all(products.map(async (p) => [
+    p.slug,
+    {
+      title: p.displayTitle,
+      image: await thumbnail(p.images[0]?.src, 160),
+      alt: p.images[0]?.alt ?? '',
+      sizing: p.sizing,
+      variants: Object.fromEntries(
+        p.variants.map((v) => [v.size, { price: v.effectivePrice, stock: v.stock }])
+      ),
+    },
+  ] as const))
+);
+
+/* Destination is chosen HERE, before Stripe, because hosted Checkout cannot tie
+   a shipping rate to an address — see src/lib/checkout.ts. */
+const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countries, rate: z.rate }));
+---
+
+<div class="drawer" data-cart-drawer hidden>
+  <div class="drawer__scrim" data-cart-close></div>
+
+  <aside class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="cart-title" tabindex="-1">
+    <header class="drawer__head">
+      <h2 class="drawer__title" id="cart-title">Cart</h2>
+      <button type="button" class="drawer__close" data-cart-close aria-label="Close cart">&times;</button>
+    </header>
+
+    <p class="drawer__notice" data-cart-notice hidden role="status"></p>
+    <div class="drawer__body" data-cart-body></div>
+
+    <footer class="drawer__foot" data-cart-foot hidden>
+      <div class="field drawer__ship">
+        <label class="field__label" for="cart-country">Shipping to</label>
+        <select class="select" id="cart-country" data-cart-country>
+          <option value="">Choose a country</option>
+        </select>
+        <p class="field__help">Not listed? <a href="/contact">Let me know</a> and I’ll add it.</p>
+      </div>
+
+      <dl class="drawer__sums">
+        <div><dt>Subtotal</dt><dd data-cart-subtotal>$0</dd></div>
+        <div><dt>Shipping</dt><dd data-cart-shipping>—</dd></div>
+        <div class="drawer__grand"><dt>Total</dt><dd data-cart-total>$0</dd></div>
+      </dl>
+      <p class="drawer__note">Prices in CAD.</p>
+      <button type="button" class="btn btn--primary btn--block btn--lg" data-cart-checkout>Checkout</button>
+      <p class="drawer__error" data-cart-error hidden role="alert"></p>
+    </footer>
+  </aside>
+</div>
+
+<script is:inline type="application/json" id="bolder-catalog" set:html={safeJson({ pieces: lookup, zones })} />
+
+<script>
+  import { $cart, $cartOpen, setQty, removeFromCart, type CartLine } from '../lib/cart.ts';
+  import { escapeHtml } from '../lib/html.ts';
+
+  interface Entry {
+    title: string;
+    image: string;
+    alt: string;
+    sizing: 'fixed' | 'any' | 'variants' | 'adjustable';
+    variants: Record<string, { price: number; stock: number | null }>;
+  }
+
+  const drawer = document.querySelector<HTMLElement>('[data-cart-drawer]')!;
+  const panel = drawer.querySelector<HTMLElement>('.drawer__panel')!;
+  const body = drawer.querySelector<HTMLElement>('[data-cart-body]')!;
+  const foot = drawer.querySelector<HTMLElement>('[data-cart-foot]')!;
+  const notice = drawer.querySelector<HTMLElement>('[data-cart-notice]')!;
+  const subtotalEl = drawer.querySelector<HTMLElement>('[data-cart-subtotal]')!;
+  const shippingEl = drawer.querySelector<HTMLElement>('[data-cart-shipping]')!;
+  const totalEl = drawer.querySelector<HTMLElement>('[data-cart-total]')!;
+  const countryEl = drawer.querySelector<HTMLSelectElement>('[data-cart-country]')!;
+  const errorEl = drawer.querySelector<HTMLElement>('[data-cart-error]')!;
+  const checkoutBtn = drawer.querySelector<HTMLButtonElement>('[data-cart-checkout]')!;
+
+  interface ZoneInfo { label: string; countries: string[]; rate: number }
+  const data: { pieces: Record<string, Entry>; zones: ZoneInfo[] } = JSON.parse(
+    document.getElementById('bolder-catalog')?.textContent || '{"pieces":{},"zones":[]}'
+  );
+  const catalog = data.pieces;
+
+  /* ---- destination: decides the one shipping rate Stripe will be given ---- */
+  const COUNTRY_KEY = 'bolder.country';
+  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  const zoneOf = (code: string) => data.zones.find((z) => z.countries.includes(code));
+
+  for (const code of data.zones.flatMap((z) => z.countries).sort((a, b) => (names.of(a) ?? a).localeCompare(names.of(b) ?? b))) {
+    countryEl.add(new Option(names.of(code) ?? code, code));
+  }
+
+  const remembered = (() => { try { return localStorage.getItem(COUNTRY_KEY) ?? ''; } catch { return ''; } })();
+  // A sensible first guess from the browser's locale; the customer can change it.
+  const guessed = (navigator.language.split('-')[1] ?? '').toUpperCase();
+  countryEl.value = zoneOf(remembered) ? remembered : zoneOf(guessed) ? guessed : '';
+
+  countryEl.addEventListener('change', () => {
+    try { localStorage.setItem(COUNTRY_KEY, countryEl.value); } catch { /* private mode */ }
+    errorEl.hidden = true;
+    render($cart.get());
+  });
+
+  const money = new Intl.NumberFormat('en-CA', {
+    style: 'currency',
+    currency: 'CAD',
+    currencyDisplay: 'narrowSymbol',
+  });
+  const formatPrice = (cents: number) => money.format(cents / 100).replace(/[.,]00$/, '');
+
+  /** Mirrors /api/checkout: only 'variants' rings are priced by size. */
+  function resolve(line: CartLine) {
+    const entry = catalog[line.slug];
+    if (!entry) return null;
+    const variant =
+      entry.sizing === 'variants' ? entry.variants[line.size] : Object.values(entry.variants)[0];
+    if (!variant || variant.stock === 0) return null;
+    return { entry, variant };
+  }
+
+  /* A cart outlives the catalogue: a ring can sell, or be unpublished, between
+     visits. Such a line cannot be rendered, so it used to vanish from the list
+     while still being counted and still failing checkout — an unfixable cart.
+     Remove it and say so instead. */
+  function pruneUnavailable(lines: readonly CartLine[]): boolean {
+    const gone = lines.filter((l) => !resolve(l));
+    if (!gone.length) return false;
+    gone.forEach((l) => removeFromCart(l.slug, l.size));
+    notice.textContent =
+      gone.length === 1
+        ? 'One item in your cart is no longer available and was removed.'
+        : `${gone.length} items in your cart are no longer available and were removed.`;
+    notice.hidden = false;
+    return true;
+  }
+
+  function render(lines: readonly CartLine[]) {
+    if (pruneUnavailable(lines)) return; // removeFromCart re-triggers render
+
+    if (!lines.length) {
+      body.innerHTML = '<p class="drawer__empty">Your cart is empty.</p>';
+      foot.hidden = true;
+      return;
+    }
+
+    let total = 0;
+    body.innerHTML = lines
+      .map((line) => {
+        const { entry, variant } = resolve(line)!;
+        total += variant.price * line.qty;
+        const atLimit = variant.stock !== null && line.qty >= variant.stock;
+        return `
+          <div class="line" data-slug="${escapeHtml(line.slug)}" data-size="${escapeHtml(line.size)}">
+            ${
+              entry.image
+                ? `<img class="line__img" src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.alt)}" width="80" height="100" loading="lazy">`
+                : '<div class="line__img"></div>'
+            }
+            <div class="line__info">
+              <p class="line__title">${escapeHtml(entry.title)}</p>
+              ${line.size ? `<p class="line__meta">Size ${escapeHtml(line.size)}</p>` : ''}
+              <p class="line__meta">${formatPrice(variant.price)}</p>
+              <div class="line__qty">
+                <button type="button" data-step="-1" aria-label="Decrease quantity">−</button>
+                <span aria-live="polite">${line.qty}</span>
+                <button type="button" data-step="1" aria-label="Increase quantity" ${atLimit ? 'disabled' : ''}>+</button>
+                <button type="button" class="line__remove" data-remove>Remove</button>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    const zone = zoneOf(countryEl.value);
+    subtotalEl.textContent = formatPrice(total);
+    shippingEl.textContent = zone ? formatPrice(zone.rate) : 'Choose a country';
+    totalEl.textContent = formatPrice(total + (zone?.rate ?? 0));
+    foot.hidden = false;
+  }
+
+  $cart.subscribe(render);
+
+  /* ---- open / close, with focus kept inside while open ---- */
+  let returnFocus: HTMLElement | null = null;
+
+  $cartOpen.subscribe((open) => {
+    drawer.hidden = !open;
+    document.documentElement.style.overflow = open ? 'hidden' : '';
+    if (open) {
+      returnFocus = document.activeElement as HTMLElement | null;
+      panel.focus();
+    } else {
+      notice.hidden = true;
+      returnFocus?.focus();
+    }
+  });
+
+  drawer.querySelectorAll('[data-cart-close]').forEach((el) =>
+    el.addEventListener('click', () => $cartOpen.set(false))
+  );
+
+  drawer.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return $cartOpen.set(false);
+    if (e.key !== 'Tab') return;
+    const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], select')];
+    if (!focusable.length) return;
+    const first = focusable[0]!;
+    const last = focusable[focusable.length - 1]!;
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  body.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest('button');
+    const row = btn?.closest<HTMLElement>('.line');
+    if (!btn || !row) return;
+    const slug = row.dataset.slug ?? '';
+    const size = row.dataset.size ?? '';
+    const current = $cart.get().find((l) => l.slug === slug && l.size === size);
+    if (!current) return;
+
+    if (btn.hasAttribute('data-remove')) removeFromCart(slug, size);
+    else if (btn.dataset.step) setQty(slug, size, current.qty + Number(btn.dataset.step));
+  });
+
+  checkoutBtn.addEventListener('click', async () => {
+    const lines = $cart.get();
+    if (!lines.length) return;
+    if (!countryEl.value) {
+      errorEl.textContent = 'Please choose where your order is shipping to.';
+      errorEl.hidden = false;
+      countryEl.focus();
+      return;
+    }
+    checkoutBtn.disabled = true;
+    checkoutBtn.textContent = 'Redirecting…';
+    errorEl.hidden = true;
+
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ items: lines, country: countryEl.value }),
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) throw new Error(data.error || 'Checkout is unavailable right now.');
+      window.location.href = data.url;
+    } catch (err) {
+      errorEl.textContent = err instanceof Error ? err.message : 'Something went wrong.';
+      errorEl.hidden = false;
+      checkoutBtn.disabled = false;
+      checkoutBtn.textContent = 'Checkout';
+    }
+  });
+</script>
+
+<style>
+  .drawer { position: fixed; inset: 0; z-index: var(--z-drawer); }
+  .drawer[hidden] { display: none; }
+
+  .drawer__scrim {
+    position: absolute;
+    inset: 0;
+    background: hsl(30 8% 4% / 0.4);
+    animation: drawer-fade var(--d-base) var(--e-out);
+  }
+
+  .drawer__panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: min(26rem, 100%);
+    background: var(--c-bg);
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-lg);
+    animation: drawer-slide var(--d-base) var(--e-out);
+  }
+  .drawer__panel:focus { outline: none; }
+
+  @keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes drawer-slide { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+  .drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--s-4) var(--s-5);
+    border-bottom: 1px solid var(--c-border);
+  }
+  .drawer__title { font-size: var(--t-md); }
+  .drawer__close {
+    background: none;
+    border: 0;
+    font-size: 1.75rem;
+    line-height: 1;
+    color: var(--c-text-muted);
+    padding: 0 var(--s-1);
+  }
+  .drawer__close:hover { color: var(--c-text-strong); }
+
+  .drawer__notice {
+    margin: 0;
+    padding: var(--s-3) var(--s-5);
+    background: var(--c-bg-raised);
+    border-bottom: 1px solid var(--c-border);
+    font-size: var(--t-sm);
+  }
+
+  .drawer__body { flex: 1; overflow-y: auto; padding: 0 var(--s-5); }
+
+  .drawer__foot { padding: var(--s-4) var(--s-5) var(--s-5); border-top: 1px solid var(--c-border); }
+  .drawer__ship { margin-bottom: var(--s-4); }
+
+  .drawer__sums { margin: 0; display: grid; gap: var(--s-1); font-size: var(--t-sm); }
+  .drawer__sums > div { display: flex; justify-content: space-between; gap: var(--s-4); }
+  .drawer__sums dt { color: var(--c-text-muted); }
+  .drawer__sums dd { margin: 0; }
+  .drawer__grand {
+    margin-top: var(--s-2);
+    padding-top: var(--s-2);
+    border-top: 1px solid var(--c-border);
+    font-size: var(--t-md);
+  }
+  .drawer__grand dt, .drawer__grand dd { color: var(--c-text-strong); }
+  .drawer__note { font-size: var(--t-xs); color: var(--c-text-muted); margin-block: var(--s-2) var(--s-4); }
+  .drawer__error { margin-top: var(--s-3); color: var(--c-sale); font-size: var(--t-sm); }
+
+  /* Line items are rendered from script, so they sit outside Astro's scoping. */
+  .drawer :global(.drawer__empty) { padding-block: var(--s-5); color: var(--c-text-muted); }
+
+  .drawer :global(.line) {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr;
+    gap: var(--s-4);
+    padding-block: var(--s-4);
+    border-bottom: 1px solid var(--c-border);
+  }
+  .drawer :global(.line__img) {
+    width: 4.5rem;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    border-radius: var(--r-sm);
+    background: var(--c-bg-sunken);
+  }
+  .drawer :global(.line__title) { margin: 0; color: var(--c-text-strong); font-family: var(--font-display); }
+  .drawer :global(.line__meta) { margin: 0; font-size: var(--t-sm); color: var(--c-text-muted); }
+  .drawer :global(.line__qty) {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin-top: var(--s-3);
+    font-size: var(--t-sm);
+  }
+  .drawer :global(.line__qty button) {
+    background: none;
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--r-sm);
+    min-width: 2rem;
+    height: 2rem;
+  }
+  .drawer :global(.line__qty button:disabled) { opacity: 0.4; cursor: not-allowed; }
+  .drawer :global(.line__qty span) { min-width: 1.5rem; text-align: center; }
+  .drawer :global(.line__qty .line__remove) {
+    border: 0;
+    margin-inline-start: auto;
+    padding-inline: 0;
+    color: var(--c-text-muted);
+    text-decoration: underline;
+    font-size: var(--t-xs);
+  }
+</style>

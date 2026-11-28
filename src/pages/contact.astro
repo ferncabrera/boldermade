@@ -1,0 +1,32 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import MessageForm from '../components/MessageForm.astro';
+import { getContact, getSite } from '../lib/content.ts';
+
+const [contact, site] = await Promise.all([getContact(), getSite()]);
+---
+
+<PageLayout
+  title={contact.seoTitle || 'Contact'}
+  heading={contact.heading}
+  description={contact.seoDescription}
+  path="/contact"
+>
+  {contact.lede && <Fragment slot="lede">{contact.lede}</Fragment>}
+
+  <MessageForm />
+
+  <dl class="meta-list ways">
+    <div><dt>Custom pieces</dt><dd><a href="/custom-work">Custom request form</a></dd></div>
+    <div><dt>Email</dt><dd><a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></dd></div>
+    {site.instagramUrl && (
+      <div><dt>Instagram</dt><dd><a href={site.instagramUrl} rel="noopener" target="_blank">{site.instagramHandle}</a></dd></div>
+    )}
+  </dl>
+</PageLayout>
+
+<style>
+  .ways { margin-top: var(--s-7); font-size: var(--t-base); }
+  .ways > div:last-child { border-bottom: 1px solid var(--c-border); }
+  .ways a { text-decoration: underline; }
+</style>

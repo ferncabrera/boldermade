@@ -1,0 +1,44 @@
+---
+import PageLayout from '../layouts/PageLayout.astro';
+import Notice from '../components/Notice.astro';
+import { getSizing } from '../lib/content.ts';
+import { breadcrumbLd } from '../lib/seo.ts';
+
+const sizing = await getSizing();
+
+/* Standard US sizes: inside diameter and inner circumference, in millimetres.
+   Reference data rather than copy, so it lives here and not in the CMS. */
+const chart = [
+  ['5', '15.7', '49.3'], ['6', '16.5', '51.9'], ['7', '17.3', '54.4'], ['8', '18.1', '57.0'],
+  ['9', '19.0', '59.5'], ['10', '19.8', '62.1'], ['11', '20.6', '64.6'], ['12', '21.4', '67.2'],
+];
+---
+
+<PageLayout
+  title={sizing.seoTitle || 'Ring sizing'}
+  description={sizing.seoDescription ?? ''}
+  path="/sizing"
+  jsonLd={[breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Ring sizing', path: '/sizing' }])]}
+>
+  {sizing.draft && (
+    <Notice tone="draft"><p>This guide was written for the new site and has not been reviewed yet.</p></Notice>
+  )}
+
+  <div class="prose" set:html={sizing.bodyHtml} />
+
+  <table class="data-table chart">
+    <caption class="visually-hidden">US ring sizes with inside diameter and circumference</caption>
+    <thead>
+      <tr><th scope="col">US size</th><th scope="col">Inside diameter</th><th scope="col">Circumference</th></tr>
+    </thead>
+    <tbody>
+      {chart.map(([size, diameter, circumference]) => (
+        <tr><td>{size}</td><td>{diameter} mm</td><td>{circumference} mm</td></tr>
+      ))}
+    </tbody>
+  </table>
+</PageLayout>
+
+<style>
+  .chart { margin-top: var(--s-6); }
+</style>

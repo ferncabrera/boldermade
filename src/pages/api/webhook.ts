@@ -1,0 +1,178 @@
+export const prerender = false;
+
+import type { APIRoute } from 'astro';
+import Stripe from 'stripe';
+import catalog from '../../generated/catalog.json' with { type: 'json' };
+import { soldKey } from '../../lib/checkout.ts';
+import { readFile, writeFile, type RepoRef } from '../../lib/github.ts';
+import { recordSale } from '../../lib/stock.ts';
+
+/**
+ * Stripe webhook: what happens once somebody has actually paid.
+ *
+ * For each piece with a finite stock count:
+ *
+ *   1. Flag it in KV at once, so nobody else can check out with it. This is
+ *      the only thing that happens within milliseconds of the sale.
+ *   2. If a GitHub token is configured, lower its stock in the content file.
+ *      That commit rebuilds the site, and the page then says "Sold" by itself.
+ *
+ * The KV flag bridges the gap between those two. Once the commit has landed,
+ * the content is the truth again, so the flag is left to expire after a day —
+ * which is what lets Samantha restock a piece later without anyone touching KV.
+ * If there is no token, or the commit fails, the flag stays until she sets the
+ * stock by hand, and the order email says so.
+ *
+ * Workers have no synchronous Node crypto, so the signature check must use the
+ * async verifier with a SubtleCrypto provider.
+ */
+const FLAG_TTL_AFTER_COMMIT = 24 * 60 * 60;
+/** Stripe retries for up to three days; remember handled events a little longer. */
+const EVENT_MEMORY = 4 * 24 * 60 * 60;
+
+interface Line { slug: string; size: string; qty: number }
+type Outcome = { line: Line; title: string; result: 'committed' | 'manual' | 'failed'; left?: number };
+
+export const POST: APIRoute = async ({ request, locals }) => {
+  const env = (locals as any)?.runtime?.env ?? {};
+  const secret = env.STRIPE_SECRET_KEY ?? import.meta.env.STRIPE_SECRET_KEY;
+  const whsec = env.STRIPE_WEBHOOK_SECRET ?? import.meta.env.STRIPE_WEBHOOK_SECRET;
+  const signature = request.headers.get('stripe-signature');
+
+  if (!secret || !whsec) return new Response('not configured', { status: 503 });
+  if (!signature) return new Response('missing signature', { status: 400 });
+
+  const stripe = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
+
+  let event: Stripe.Event;
+  try {
+    event = await stripe.webhooks.constructEventAsync(
+      await request.text(),
+      signature,
+      whsec,
+      undefined,
+      Stripe.createSubtleCryptoProvider()
+    );
+  } catch (err) {
+    console.error('webhook signature rejected', err);
+    return new Response('invalid signature', { status: 400 });
+  }
+
+  if (event.type !== 'checkout.session.completed') return new Response('ignored', { status: 200 });
+
+  // Stripe retries a delivery it did not see a 2xx for, and may send the same
+  // event twice. Without this, a retry would lower the stock a second time.
+  const eventKey = `~event:${event.id}`;
+  if (await env.SOLD?.get(eventKey)) return new Response('already handled', { status: 200 });
+
+  const session = event.data.object as Stripe.Checkout.Session;
+
+  // `completed` also fires for payment methods that settle later. Nothing is
+  // sold until the money has arrived.
+  if (session.payment_status !== 'paid') return new Response('awaiting payment', { status: 200 });
+
+  // "slug|size|qty" per line, written when the session was created.
+  const lines: Line[] = Object.entries(session.metadata ?? {})
+    .filter(([key]) => key.startsWith('item_'))
+    .map(([, value]) => {
+      const [slug = '', size = '', qty = '1'] = String(value).split('|');
+      return { slug, size, qty: Number(qty) || 1 };
+    });
+
+  // Both must be set. Staging has no GITHUB_REPO, so a test purchase there can
+  // never lower the stock of a real piece.
+  const repo: RepoRef | null =
+    env.GITHUB_TOKEN && env.GITHUB_REPO
+      ? { token: env.GITHUB_TOKEN, repo: env.GITHUB_REPO, branch: env.GITHUB_BRANCH ?? 'main' }
+      : null;
+
+  const outcomes: Outcome[] = [];
+  for (const line of lines) {
+    const scarce = findScarce(line);
+    if (!scarce) continue;
+    const key = soldKey(line.slug, line.size);
+
+    await env.SOLD?.put(key, new Date().toISOString()).catch((e: unknown) => console.error('KV write failed', key, e));
+
+    if (!repo) { outcomes.push({ line, title: scarce.title, result: 'manual' }); continue; }
+
+    try {
+      const path = `content/products/${line.slug}.mdoc`;
+      const file = await readFile(repo, path);
+      const edit = recordSale(file.text, scarce.variantIndex, line.qty);
+      if (!edit) throw new Error('stock is not a number in the content file');
+      await writeFile(repo, path, edit.text, file.sha, `Sold: ${scarce.title} (stock ${edit.before} → ${edit.after})`);
+      await env.SOLD?.put(key, new Date().toISOString(), { expirationTtl: FLAG_TTL_AFTER_COMMIT });
+      outcomes.push({ line, title: scarce.title, result: 'committed', left: edit.after });
+    } catch (err) {
+      console.error('stock commit failed', line.slug, err);
+      outcomes.push({ line, title: scarce.title, result: 'failed' });
+    }
+  }
+
+  await notifyOwner(env, session, lines, outcomes).catch((e) => console.error('order email failed', e));
+
+  await env.SOLD?.put(eventKey, '1', { expirationTtl: EVENT_MEMORY }).catch(() => {});
+  return new Response('ok', { status: 200 });
+};
+
+/** Only pieces with a finite stock count can sell out. */
+function findScarce(line: Line): { title: string; variantIndex: number } | null {
+  const product = catalog.find((p) => p.slug === line.slug);
+  if (!product) return null;
+  const variantIndex = product.sizing === 'variants' ? product.variants.findIndex((v) => v.size === line.size) : 0;
+  const variant = product.variants[variantIndex];
+  return variant && variant.stock != null ? { title: product.title, variantIndex } : null;
+}
+
+async function notifyOwner(
+  env: Record<string, string | undefined>,
+  session: Stripe.Checkout.Session,
+  lines: Line[],
+  outcomes: Outcome[]
+): Promise<void> {
+  const apiKey = env.RESEND_API_KEY;
+  const to = env.ORDER_NOTIFY_EMAIL;
+  if (!apiKey || !to) return;
+
+  const ship = session.collected_information?.shipping_details ?? (session as any).shipping_details;
+  const addr = ship?.address;
+  const money = (c: number | null | undefined) => (c == null ? '—' : `$${(c / 100).toFixed(2)}`);
+  const titleOf = (slug: string) => catalog.find((p) => p.slug === slug)?.title ?? slug;
+
+  const stockNotes = outcomes.map((o) =>
+    o.result === 'committed'
+      ? `  ${o.title}: marked sold on the site automatically (${o.left} left).`
+      : `  ${o.title}: NOT updated on the site. Open it in the editor and set Stock to 0. It cannot be bought again in the meantime.`
+  );
+
+  const text = [
+    `New order — ${money(session.amount_total)} ${(session.currency ?? 'cad').toUpperCase()}`,
+    '',
+    ...lines.map((l) => `  ${l.qty} × ${titleOf(l.slug)}${l.size ? `   — SIZE ${l.size}` : ''}`),
+    '',
+    `Customer: ${session.customer_details?.name ?? '—'} <${session.customer_details?.email ?? '—'}>`,
+    '',
+    'Ship to:',
+    `  ${ship?.name ?? ''}`,
+    `  ${addr?.line1 ?? ''}`,
+    ...(addr?.line2 ? [`  ${addr.line2}`] : []),
+    `  ${addr?.city ?? ''} ${addr?.state ?? ''} ${addr?.postal_code ?? ''}`,
+    `  ${addr?.country ?? ''}`,
+    ...(stockNotes.length ? ['', 'Stock:', ...stockNotes] : []),
+    '',
+    `Stripe: https://dashboard.stripe.com/payments/${session.payment_intent}`,
+  ].join('\n');
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM ?? 'bolder orders <orders@boldermade.ca>',
+      to: [to],
+      subject: `New order — ${lines.map((l) => titleOf(l.slug)).join(', ')}`,
+      text,
+    }),
+  });
+  if (!res.ok) throw new Error(`resend ${res.status}: ${await res.text()}`);
+}
