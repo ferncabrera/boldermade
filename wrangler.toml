@@ -43,3 +43,55 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 #   GITHUB_TOKEN                               lets a sale mark the piece sold on the site
 #   TURNSTILE_SECRET_KEY                       spam check on the forms
 #   KEYSTATIC_SECRET, KEYSTATIC_GITHUB_CLIENT_ID, KEYSTATIC_GITHUB_CLIENT_SECRET   CMS login
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Production address
+#
+# Deliberately switched off. Uncommenting these two routes is the cutover: it
+# is the moment boldermade.ca stops being served by Squarespace. Do it only
+# from the checklist in docs/DEPLOY.md.
+# ─────────────────────────────────────────────────────────────────────────────
+# [[routes]]
+# pattern = "www.boldermade.ca"
+# custom_domain = true
+#
+# [[routes]]
+# pattern = "boldermade.ca"
+# custom_domain = true
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Staging — `wrangler deploy --env staging`
+#
+# A separate Worker with its own address and its own sold-out store, so a test
+# purchase on staging can never mark a real piece as sold. It is built with
+# NOINDEX=1 and must sit behind Cloudflare Access (docs/DEPLOY.md).
+#
+# Bindings and vars are not inherited by an environment, so they are repeated.
+# ─────────────────────────────────────────────────────────────────────────────
+[env.staging]
+name = "boldermade-staging"
+workers_dev = false
+
+[[env.staging.routes]]
+pattern = "staging.boldermade.ca"
+custom_domain = true
+
+[[env.staging.kv_namespaces]]
+binding = "SOLD"
+# Create once with: npx wrangler kv namespace create SOLD --env staging
+id = "PLACEHOLDER_STAGING_KV_ID"
+
+[[env.staging.ratelimits]]
+name = "CONTACT_LIMITER"
+namespace_id = "1002"
+
+  [env.staging.ratelimits.simple]
+  limit = 5
+  period = 60
+
+# No GITHUB_REPO here, on purpose: without it a (test) sale on staging cannot
+# commit a stock change to the real catalogue.
+[env.staging.vars]
+MAIL_FROM = "bolder staging <orders@boldermade.ca>"

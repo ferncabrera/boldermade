@@ -10,6 +10,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fail: string[] = [];
 const warn: string[] = [];
 
+// `--content-only` skips the checks that only matter when something is about
+// to be deployed (Cloudflare ids), so a pull request can be checked before the
+// Cloudflare side exists.
+const contentOnly = process.argv.includes('--content-only');
+
 // 1. Shipping rates (Q13). Working defaults are an accepted interim state, so
 //    this warns rather than blocks — but loudly, because real customers pay it.
 const shippingPath = join(ROOT, 'src/generated/shipping.json');
@@ -33,8 +38,15 @@ if (!existsSync(join(ROOT, 'src/generated/catalog.json'))) {
 
 // 2. KV namespace must be bound for the sold-out guard.
 const wrangler = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
-if (wrangler.includes('PLACEHOLDER_CREATE_WITH_WRANGLER')) {
+if (!contentOnly && wrangler.includes('PLACEHOLDER_CREATE_WITH_WRANGLER')) {
   fail.push('KV namespace id is a placeholder. Run: wrangler kv namespace create SOLD');
+}
+if (!contentOnly && process.env.NOINDEX === '1' && wrangler.includes('PLACEHOLDER_STAGING_KV_ID')) {
+  fail.push(
+    'The staging KV namespace has not been created.\n' +
+    '    Run: npx wrangler kv namespace create SOLD --env staging\n' +
+    '    and paste the id it prints into [env.staging] in wrangler.toml.'
+  );
 }
 
 // 3. Draft policy pages must be signed off.

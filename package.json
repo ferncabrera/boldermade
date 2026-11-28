@@ -21,9 +21,10 @@
     "preflight": "node --experimental-strip-types scripts/preflight.ts",
     "verify:redirects": "node --experimental-strip-types scripts/verify-redirects.ts",
     "build:staging": "NOINDEX=1 npm run build",
-    "deploy:staging": "npm run build:staging && NOINDEX=1 npm run preflight && wrangler deploy",
+    "deploy:staging": "npm run build:staging && NOINDEX=1 npm run preflight && wrangler deploy --env staging",
     "dev:worker": "npm run build && wrangler dev",
-    "dev:worker:remote": "npm run build && wrangler dev --remote"
+    "dev:worker:remote": "npm run build && wrangler dev --remote",
+    "images:shrink": "node --experimental-strip-types scripts/shrink-images.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.10",
@@ -37,6 +38,7 @@
     "nanostores": "^0.11.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "sharp": "^0.34.5",
     "stripe": "^18.5.0",
     "yaml": "^2.9.1"
   },

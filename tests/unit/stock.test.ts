@@ -67,3 +67,40 @@ body
     expect(recordSale('---\n: : bad yaml: [\n---\n', 0, 1)).toBeNull();
   });
 });
+
+describe('recordSale leaves the editor’s formatting alone', () => {
+  // What Keystatic itself writes: folded text, comments from nobody, odd spacing.
+  const keystatic = `---
+title: alien ring
+seoDescription: >-
+  Handmade statement rings, designed and cast by hand in Toronto. One-of-a-kind
+  pieces with opals and fossilised shark teeth.
+images:
+  - image: /src/assets/products/alien-ring/images/0/image.webp
+    alt: >-
+      A silver ring with two boulder opals, one large and one small, on a pale
+      blue background
+variants:
+  - size: ''
+    price: 28500
+    stock: '1'
+care: |
+  Keep away from water.
+
+  Polish with a soft cloth.
+---
+size 9, made with 2 australian boulder opals.
+`;
+
+  it('changes one line of a file with folded and literal text', () => {
+    const edit = recordSale(keystatic, 0, 1)!;
+    expect(edit.text).toBe(keystatic.replace("stock: '1'", 'stock: "0"'));
+  });
+
+  it('copes with Windows line endings', () => {
+    const crlf = keystatic.replace(/\n/g, '\r\n');
+    const edit = recordSale(crlf, 0, 1)!;
+    expect(edit.after).toBe(0);
+    expect(edit.text).toBe(crlf.replace("stock: '1'", 'stock: "0"'));
+  });
+});

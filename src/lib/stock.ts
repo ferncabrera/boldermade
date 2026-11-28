@@ -2,11 +2,14 @@
  * Recording a sale in a piece's content file.
  *
  * Pure text in, text out — the webhook fetches the file from GitHub, passes it
- * through here, and commits the result. Editing through a YAML document (rather
- * than a regex) keeps every other line of the file byte-for-byte as Keystatic
- * wrote it, so the commit is a one-line diff Samantha can read.
+ * through here, and commits the result.
+ *
+ * The file is parsed as YAML only to FIND the stock value. The edit itself is a
+ * splice of the original text at that position, so every other byte stays as
+ * the editor wrote it and the commit is a one-line diff Samantha can read.
+ * Re-serialising the document instead would re-wrap her long descriptions.
  */
-import { parseDocument } from 'yaml';
+import { isScalar, parseDocument } from 'yaml';
 
 export interface SaleEdit {
   text: string;
@@ -14,7 +17,7 @@ export interface SaleEdit {
   after: number;
 }
 
-const FRONTMATTER = /^---\n([\s\S]*?)\n---(\n[\s\S]*)?$/;
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 
 /**
  * Lowers the stock of one variant by `qty`. Returns null when there is nothing
@@ -22,20 +25,23 @@ const FRONTMATTER = /^---\n([\s\S]*?)\n---(\n[\s\S]*)?$/;
  * expect. It never throws — a webhook must not fail because a file changed shape.
  */
 export function recordSale(mdoc: string, variantIndex: number, qty: number): SaleEdit | null {
-  const match = mdoc.match(FRONTMATTER);
+  const match = FRONTMATTER.exec(mdoc);
   if (!match) return null;
+  const front = match[1]!;
+  const offset = match[0].indexOf(front);
 
-  const doc = parseDocument(match[1]!);
+  const doc = parseDocument(front);
   if (doc.errors.length) return null;
 
-  const raw = doc.getIn(['variants', variantIndex, 'stock']);
-  const before = typeof raw === 'number' ? raw : parseInt(String(raw ?? ''), 10);
+  const node = doc.getIn(['variants', variantIndex, 'stock'], true);
+  if (!isScalar(node) || !node.range) return null;
+
+  const before = typeof node.value === 'number' ? node.value : parseInt(String(node.value ?? ''), 10);
   if (!Number.isFinite(before)) return null; // "unlimited", or absent
 
   const after = Math.max(0, before - qty);
-  // Stock is a text field in the CMS, so it stays a string in the file.
-  doc.setIn(['variants', variantIndex, 'stock'], String(after));
-
-  const front = doc.toString({ lineWidth: 0 }).replace(/\n$/, '');
-  return { text: `---\n${front}\n---${match[2] ?? '\n'}`, before, after };
+  const [start, end] = node.range;
+  // Stock is a text field in the CMS, so it stays a quoted string in the file.
+  const text = mdoc.slice(0, offset + start) + `"${after}"` + mdoc.slice(offset + end);
+  return { text, before, after };
 }

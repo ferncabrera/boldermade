@@ -79,9 +79,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return { slug, size, qty: Number(qty) || 1 };
     });
 
-  const repo: RepoRef | null = env.GITHUB_TOKEN
-    ? { token: env.GITHUB_TOKEN, repo: env.GITHUB_REPO ?? 'ferncabrera/boldermade', branch: env.GITHUB_BRANCH ?? 'main' }
-    : null;
+  // Both must be set. Staging has no GITHUB_REPO, so a test purchase there can
+  // never lower the stock of a real piece.
+  const repo: RepoRef | null =
+    env.GITHUB_TOKEN && env.GITHUB_REPO
+      ? { token: env.GITHUB_TOKEN, repo: env.GITHUB_REPO, branch: env.GITHUB_BRANCH ?? 'main' }
+      : null;
 
   const outcomes: Outcome[] = [];
   for (const line of lines) {

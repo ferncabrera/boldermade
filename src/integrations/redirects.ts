@@ -1,5 +1,5 @@
 import type { AstroIntegration } from 'astro';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -104,7 +104,48 @@ export function redirectsIntegration(): AstroIntegration {
         ];
         writeFileSync(join(outDir, '_headers'), headers.join('\n'), 'utf8');
         logger.info(staging ? 'wrote robots.txt + _headers (STAGING: noindex)' : 'wrote robots.txt + _headers');
+
+        // 4. Drop the original photographs from the output. Vite copies every
+        //    file under src/assets into dist/_astro alongside the resized
+        //    versions, but no page links to an original. Left in, they double
+        //    the upload and publish full-size phone photos — location data and
+        //    all — at guessable-once-seen URLs. Anything a page, stylesheet or
+        //    script actually names is kept.
+        const pruned = pruneUnreferencedImages(outDir);
+        logger.info(`removed ${pruned.count} unused original photos (${(pruned.bytes / 1_048_576).toFixed(1)} MB)`);
       },
     },
   };
+}
+
+const IMAGE = /\.(jpe?g|png|webp|avif)$/i;
+
+/**
+ * Deletes images in dist/_astro that nothing a browser loads refers to.
+ * Only prerendered pages show photos; if an on-demand route ever renders one,
+ * it must be added to the scan below.
+ */
+function pruneUnreferencedImages(outDir: string): { count: number; bytes: number } {
+  const assetDir = join(outDir, '_astro');
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? (e.name === '_worker.js' ? [] : walk(join(dir, e.name))) : [join(dir, e.name)]
+    );
+
+  const documents = walk(outDir).filter((f) => /\.(html|css|js|xml|json|txt)$/.test(f));
+  const referenced = new Set<string>();
+  for (const file of documents) {
+    for (const m of readFileSync(file, 'utf8').matchAll(/\/_astro\/([\w.~-]+)/g)) referenced.add(m[1]!);
+  }
+
+  let count = 0;
+  let bytes = 0;
+  for (const name of readdirSync(assetDir)) {
+    if (!IMAGE.test(name) || referenced.has(name)) continue;
+    const file = join(assetDir, name);
+    bytes += statSync(file).size;
+    unlinkSync(file);
+    count++;
+  }
+  return { count, bytes };
 }
