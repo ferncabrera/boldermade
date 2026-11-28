@@ -31,6 +31,12 @@ const seo = buildSeo(seoInput, fallbackImage);
 const noindex = seo.noindex || process.env.NOINDEX === '1';
 
 const structured = [organizationLd(), websiteLd(), ...jsonLd];
+
+/* Optional, and only ever on the real site — staging traffic is not traffic.
+   Both are public values, set as build-time variables (docs/DEPLOY.md). */
+const live = process.env.NOINDEX !== '1';
+const analyticsToken = live ? import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN : undefined;
+const searchConsole = live ? import.meta.env.PUBLIC_GSC_VERIFICATION : undefined;
 ---
 
 <!doctype html>
@@ -55,7 +61,11 @@ const structured = [organizationLd(), websiteLd(), ...jsonLd];
     <meta name="twitter:card" content={seo.image ? 'summary_large_image' : 'summary'} />
 
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {/* Cut from the logo at build time — src/integrations/icons.ts */}
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {searchConsole && <meta name="google-site-verification" content={searchConsole} />}
 
     {structured.map((ld) => (
       <script is:inline type="application/ld+json" set:html={safeJson(ld)} />
@@ -70,6 +80,14 @@ const structured = [organizationLd(), websiteLd(), ...jsonLd];
     </main>
     <Footer />
     <CartDrawer />
+    {analyticsToken && (
+      <script
+        is:inline
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: analyticsToken })}
+      />
+    )}
   </body>
 </html>
 

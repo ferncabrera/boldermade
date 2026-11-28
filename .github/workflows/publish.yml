@@ -80,10 +80,16 @@ jobs:
           key: astro-images-${{ hashFiles('src/assets/**') }}
           restore-keys: astro-images-
 
+      # The PUBLIC_ values are not secrets (they end up in the page source), so
+      # they are repository variables. Each is optional.
       - name: Build
         run: npm run build
         env:
           NOINDEX: ${{ env.TARGET == 'production' && '0' || '1' }}
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+          PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
+          PUBLIC_GSC_VERIFICATION: ${{ vars.PUBLIC_GSC_VERIFICATION }}
+          PUBLIC_KEYSTATIC_GITHUB_APP_SLUG: ${{ vars.PUBLIC_KEYSTATIC_GITHUB_APP_SLUG }}
 
       - uses: actions/cache@v4
         id: browser

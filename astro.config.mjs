@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 import react from '@astrojs/react';
 import keystatic from '@keystatic/astro';
 import { redirectsIntegration } from './src/integrations/redirects.ts';
+import { iconsIntegration } from './src/integrations/icons.ts';
 
 export const SITE = 'https://www.boldermade.ca';
 
@@ -23,6 +24,7 @@ export default defineConfig({
   // Nothing is transformed at request time, so the Worker never touches an image.
   adapter: cloudflare({ imageService: 'compile' }),
   integrations: [
+    iconsIntegration(),
     redirectsIntegration(),
     // React and Keystatic are ADMIN ONLY. Both routes below are
     // `prerender = false`, so no React reaches a customer-facing page.
