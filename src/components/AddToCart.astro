@@ -59,6 +59,7 @@ const needsSize =
 
 <script>
   import { addToCart, $cartOpen } from '../lib/cart.ts';
+  import { trackItem } from '../lib/analytics.ts';
 
   document.querySelectorAll<HTMLElement>('[data-add-to-cart]').forEach((root) => {
     const slug = root.dataset.slug!;
@@ -73,6 +74,7 @@ const needsSize =
         return;
       }
       addToCart(slug, select?.value ?? '');
+      trackItem('add_to_cart', slug, select?.value ?? '');
       if (msg) msg.hidden = true;
       $cartOpen.set(true);
     });

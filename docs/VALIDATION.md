@@ -281,3 +281,4 @@ then, on `https://staging.boldermade.ca/keystatic`:
 | A sale committing the stock change | Needs `GITHUB_TOKEN` on a deployed Worker | Production only, by design |
 | Cloudflare Access, real caching, the rate limiter in production | Cloudflare | Staging, now that it is deployed |
 | Email deliverability | Needs the domain verified in Resend | After DNS moves |
+| Visits and sales arriving in Cloudflare Web Analytics and Google Analytics | Their tags are only in a production build, and the test browser cannot reach them. What the shop *would* send is tested (`tests/e2e/analytics.spec.ts`) | After cutover: DEPLOY.md, "Analytics", step 4 |

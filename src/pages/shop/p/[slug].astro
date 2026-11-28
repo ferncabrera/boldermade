@@ -74,7 +74,7 @@ const sizeLabel =
       <a href="/shop">Shop</a> <span aria-hidden="true">/</span> <span>{product.displayTitle}</span>
     </nav>
 
-    <div class="pdp">
+    <div class="pdp" data-piece={product.slug}>
       <div class="pdp__media">
         <Gallery images={product.images} title={product.displayTitle} />
       </div>
@@ -127,6 +127,12 @@ const sizeLabel =
     )}
   </div>
 </BaseLayout>
+
+<script>
+  import { trackItem } from '../../../lib/analytics.ts';
+  const piece = document.querySelector<HTMLElement>('[data-piece]')?.dataset.piece;
+  if (piece) trackItem('view_item', piece);
+</script>
 
 <style>
   .crumbs { font-size: var(--t-sm); color: var(--c-text-muted); margin-bottom: var(--s-5); }

@@ -165,6 +165,24 @@ customer their receipt.
 
 ---
 
+## Seeing how the shop is doing
+
+Squarespace had one Analytics page. Now each question has its own place, and
+Fern switches the last two on at launch:
+
+| I want to know… | Look in |
+|---|---|
+| What sold, how much came in, refunds | **Stripe** — the app on your phone. This is the record of your money |
+| What people typed into Google to find me | **Google Search Console** |
+| How many people visited, from where, and which pages | **Cloudflare Web Analytics** |
+| How many looked at a piece, put it in a cart, and bought it | **Google Analytics** → Reports → Monetization (if you choose to have it) |
+
+Google Analytics is the only one that puts cookies in visitors' browsers.
+Whether to use it is your call; Fern can explain the trade-off in two minutes.
+The privacy page updates itself to say whichever you have.
+
+---
+
 ## If something looks wrong
 
 1. Wait five minutes and refresh.

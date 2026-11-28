@@ -33,8 +33,8 @@ npm run dev        # http://localhost:4321   the editor is at /keystatic, no sig
 No accounts or keys are needed. Photos are in the repository.
 
 ```bash
-npm test           # 77 unit tests: pricing, shipping options, stock edits, content rules
-npm run test:e2e   # builds, then 93 browser tests against the real Worker
+npm test           # 82 unit tests: pricing, shipping options, stock edits, content rules
+npm run test:e2e   # builds, then 100 browser tests against the real Worker
 ```
 
 ## How it fits together
@@ -86,4 +86,7 @@ that is decided by who has write access here
    ([VALIDATION.md](docs/VALIDATION.md) §7, [EDITING.md](docs/EDITING.md)).
 3. **Samantha's numbers and words** — real shipping rates, lead time on
    made-to-order rings, sign-off on the three policies and the sizing page.
-4. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).
+4. **Analytics** — a Cloudflare Web Analytics token, and a decision on Google
+   Analytics ([DEPLOY.md](docs/DEPLOY.md#analytics)). The events are wired;
+   nothing is counted until a variable is set.
+5. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).

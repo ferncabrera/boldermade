@@ -16,7 +16,9 @@ import PageLayout from '../../layouts/PageLayout.astro';
 
 <script>
   import { clearCart } from '../../lib/cart.ts';
+  import { completePurchase } from '../../lib/analytics.ts';
   clearCart();
+  completePurchase(new URLSearchParams(location.search).get('session_id'));
 </script>
 
 <style>

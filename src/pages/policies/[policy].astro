@@ -4,6 +4,7 @@ import Notice from '../../components/Notice.astro';
 import { getPolicy, POLICY_NAMES, type PolicyName } from '../../lib/content.ts';
 import { REGIONS, SHIPPING, type ShippingOption } from '../../lib/shipping.ts';
 import { formatPriceShort } from '../../lib/money.ts';
+import { CLOUDFLARE_TOKEN, GA_MEASUREMENT_ID } from '../../lib/analytics-config.ts';
 
 // getStaticPaths is hoisted out of the frontmatter, so it can only see imports.
 export function getStaticPaths() {
@@ -71,6 +72,37 @@ const cost = (o: ShippingOption) =>
   )}
 
   <div class="prose body" set:html={policy.bodyHtml} />
+
+  {/* Written from what this build really loads (src/lib/analytics-config.ts),
+      so the page cannot say one thing while the site does another. */}
+  {name === 'privacy' && (
+    <div class="prose" data-analytics-statement>
+      <h2>Analytics</h2>
+      {!CLOUDFLARE_TOKEN && !GA_MEASUREMENT_ID && <p>This site does not use analytics.</p>}
+      {CLOUDFLARE_TOKEN && (
+        <p>
+          Visits are counted with <a href="https://www.cloudflare.com/web-analytics/">Cloudflare Web Analytics</a>,
+          which sets no cookies and does not follow you from site to site.
+        </p>
+      )}
+      {GA_MEASUREMENT_ID && (
+        <>
+          <p>
+            <a href="https://policies.google.com/technologies/partner-sites">Google Analytics</a> is used to see
+            how many people visit, where they came from, and which pieces are looked at, added to a cart and
+            bought. To tell one visit from the next it sets cookies in your browser (their names begin
+            with <code>_ga</code>). Its advertising features are switched off.
+          </p>
+          <p>
+            In the European Union and the rest of the EEA, the United Kingdom, Switzerland and Quebec, no
+            analytics cookie is set: Google receives page views there with nothing that recognises a returning
+            visitor. Anywhere, you can switch Google Analytics off for every site with
+            Google’s <a href="https://tools.google.com/dlpage/gaoptout">opt-out add-on</a>.
+          </p>
+        </>
+      )}
+    </div>
+  )}
 </PageLayout>
 
 <style>

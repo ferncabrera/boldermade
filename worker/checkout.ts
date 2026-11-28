@@ -3,6 +3,7 @@ import catalog from '../src/generated/catalog.json' with { type: 'json' };
 import site from '../src/generated/site.json' with { type: 'json' };
 import type { CatalogEntry } from '../src/lib/catalog.ts';
 import { planCheckout, soldKey } from '../src/lib/checkout.ts';
+import { orderSummary } from '../src/lib/order.ts';
 import { SHIPPING } from '../src/lib/shipping.ts';
 import type { Env } from './env.ts';
 import { json } from './http.ts';
@@ -50,7 +51,11 @@ export async function checkout(request: Request, env: Env): Promise<Response> {
   try {
     const session = await stripe.checkout.sessions.create(plan.params);
     if (!session.url) throw new Error('Stripe returned no redirect URL');
-    return json({ url: session.url });
+    // `id` and `order` are for analytics only: what the page reports as
+    // "checkout begun" and, when this same checkout comes back paid,
+    // "purchased". The order is what Stripe was asked to charge, not something
+    // the browser worked out.
+    return json({ url: session.url, id: session.id, order: orderSummary(plan.lines, plan.shipping.cost) });
   } catch (err) {
     console.error('checkout failed', err);
     return json({ error: 'Could not start checkout. Please try again.' }, 502);

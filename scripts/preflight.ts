@@ -163,6 +163,19 @@ if (existsSync(formPage) && !readFileSync(formPage, 'utf8').includes('cf-turnsti
   );
 }
 
+// 8. Analytics is optional too, and never on a staging build. On a production
+//    build with none, say so: nobody would be counting visits.
+const homePage = join(ROOT, 'dist/index.html');
+if (process.env.NOINDEX !== '1' && existsSync(homePage)) {
+  const home = readFileSync(homePage, 'utf8');
+  if (!home.includes('cloudflareinsights.com') && !home.includes('googletagmanager.com')) {
+    warn.push(
+      'This build counts no visits: neither PUBLIC_CF_ANALYTICS_TOKEN nor PUBLIC_GA_MEASUREMENT_ID is set.\n' +
+      '      docs/DEPLOY.md, "Analytics", has the two five-minute setups.'
+    );
+  }
+}
+
 if (warn.length) {
   console.log('\nWarnings:');
   for (const w of warn) console.log(`  ! ${w}`);
