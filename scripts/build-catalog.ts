@@ -57,7 +57,7 @@ if (!site) stop('Content is missing.', ['content/site.yaml does not exist.']);
 //    something, zones that do not overlap.
 const problems = [
   ...validatePieces(pieces.map(({ slug, entry }) => ({ slug, ...entry })), collections),
-  ...validateShipping(shipping.zones),
+  ...validateShipping(shipping),
 ];
 if (problems.length) stop(`${problems.length} problem${problems.length === 1 ? '' : 's'} in the content.`, problems);
 
@@ -69,21 +69,33 @@ console.log(`✓ catalog.json — ${catalog.length} products, ${variants} varian
 
 const config = {
   provisional: shipping.provisional,
-  zones: shipping.zones.map((z) => ({
-    label: z.label,
-    countries: [...z.countries],
-    rate: z.rate,
-    minDays: z.minDays,
-    maxDays: z.maxDays,
+  options: shipping.options.map((o) => ({
+    label: o.label,
+    countries: [...o.countries],
+    regions: [...o.regions],
+    perOrder: o.perOrder,
+    perItem: o.perItem ?? 0,
+    pickup: o.pickup,
+    note: (o.note ?? '').trim(),
   })),
+  byQuote: shipping.byQuote.map((q) => ({ countries: [...q.countries], note: q.note.replace(/\s+/g, ' ').trim() })),
 };
 writeFileSync(join(OUT, 'shipping.json'), JSON.stringify(config, null, 2), 'utf8');
 console.log(
-  `✓ shipping.json — ${config.zones.length} zones` +
-    (config.provisional ? '  (PROVISIONAL RATES)' : '')
+  `✓ shipping.json — ${config.options.length} options, ${config.byQuote.length} by quote` +
+    (config.provisional ? '  (NOT FINAL)' : '')
 );
 
-// The one site detail the Worker needs: where to send people when a form
-// cannot be delivered.
-writeFileSync(join(OUT, 'site.json'), JSON.stringify({ contactEmail: site.contactEmail }, null, 2), 'utf8');
+// What the Worker needs from the rest of the content: where to send people
+// when a form cannot be delivered, and the returns line for the payment page.
+const returns = await reader.singletons.returnsPolicy.read();
+writeFileSync(
+  join(OUT, 'site.json'),
+  JSON.stringify(
+    { contactEmail: site.contactEmail, checkoutNote: (returns?.checkoutNote ?? '').replace(/\s+/g, ' ').trim() },
+    null,
+    2
+  ),
+  'utf8'
+);
 console.log('✓ site.json');

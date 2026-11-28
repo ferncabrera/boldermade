@@ -28,7 +28,7 @@ export async function getSite() {
     instagramUrl: s.instagramUrl ?? '',
     instagramHandle: s.instagramHandle ?? '',
     tiktokUrl: s.tiktokUrl ?? '',
-    announcement: (s.announcement ?? '').trim(),
+    notices: (s.notices ?? []).map((n) => n.trim()).filter(Boolean),
   };
 }
 
@@ -79,4 +79,14 @@ export async function getPolicy(which: PolicyName) {
   };
 }
 
-export { paragraphs } from './text.ts';
+/**
+ * The returns policy in one line, per kind of piece. Shown on product pages, so
+ * that what the shop says where people decide to buy changes when the policy does.
+ */
+export async function getReturnNotes() {
+  const p = await need('Returns policy', reader.singletons.returnsPolicy.read());
+  const tidy = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+  return { oneOff: tidy(p.noteOneOff), madeToOrder: tidy(p.noteMadeToOrder), sale: tidy(p.noteSale) };
+}
+
+export { paragraphs, renderInline } from './text.ts';

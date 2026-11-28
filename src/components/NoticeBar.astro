@@ -1,0 +1,52 @@
+---
+/**
+ * The bar across the top of every page: one line per notice.
+ *
+ * Notices are content (Site details → Notices). Each is plain text that may
+ * contain links written [like this](/contact) — see renderInline. Shipping
+ * pauses, holiday cut-offs, a sale: anything every visitor should see first.
+ */
+import { renderInline } from '../lib/text.ts';
+
+interface Props {
+  notices: readonly string[];
+}
+
+const { notices } = Astro.props;
+---
+
+{notices.length > 0 && (
+  <aside class="notices" aria-label="Notices">
+    {notices.map((notice) => <p class="notices__line" set:html={renderInline(notice)} />)}
+  </aside>
+)}
+
+<style>
+  .notices {
+    background: var(--c-action-bg);
+    color: var(--c-action-fg);
+    font-size: var(--t-sm);
+    text-align: center;
+  }
+
+  .notices__line {
+    margin: 0;
+    padding: var(--s-2) var(--s-gutter);
+    text-wrap: balance;
+  }
+
+  .notices__line + .notices__line {
+    border-top: 1px solid color-mix(in srgb, var(--c-action-fg) 20%, transparent);
+  }
+
+  /* Links sit on the dark bar, so they take its colour rather than the page's. */
+  .notices :global(a) {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .notices :global(a:hover) {
+    text-decoration-thickness: 2px;
+  }
+</style>

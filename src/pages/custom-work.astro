@@ -5,8 +5,17 @@ import Turnstile from '../components/Turnstile.astro';
 import { getCustoms, paragraphs } from '../lib/content.ts';
 import { breadcrumbLd } from '../lib/seo.ts';
 import { METALS, SOURCES } from '../lib/contact.ts';
+import { SHIPPING, destinations, quoteNoteFor } from '../lib/shipping.ts';
 
 const customs = await getCustoms();
+
+/* Where a custom piece would ship. Countries she ships to by quote (shipping to
+   the US is paused, for one) show her note and ask the customer to accept
+   quoted shipping before the request is sent, so she never has to ask. */
+const countryName = new Intl.DisplayNames(['en'], { type: 'region' });
+const places = destinations(SHIPPING)
+  .map((d) => ({ ...d, name: countryName.of(d.code) ?? d.code, note: quoteNoteFor(SHIPPING, d.code) ?? '' }))
+  .sort((a, b) => a.name.localeCompare(b.name));
 ---
 
 <PageLayout
@@ -66,6 +75,22 @@ const customs = await getCustoms();
         <p class="field__help" id="size-help">If pendant, ‘NA’. <a href="/sizing">How to measure</a></p>
       </div>
 
+      <div class="field">
+        <label class="field__label" for="country">Where would it ship to? <span class="field__hint">(required)</span></label>
+        <select class="select" id="country" name="country" required data-ship-country>
+          <option value="" disabled selected>Choose a country</option>
+          {places.map((p) => <option value={p.name} data-quote-note={p.note || undefined}>{p.name}</option>)}
+          <option value="Somewhere else">Somewhere else</option>
+        </select>
+        <div class="quote-ack" data-quote-ack hidden>
+          <p class="field__help" data-quote-ack-note></p>
+          <label class="choice">
+            <input type="checkbox" name="shippingOk" value="yes" data-quote-ack-box />
+            I understand shipping there is quoted separately, and I’m happy to pay it.
+          </label>
+        </div>
+      </div>
+
       <fieldset class="choices" data-required-group aria-describedby="metal-help">
         <legend class="field__label">Silver or gold? <span class="field__hint">(required)</span></legend>
         {METALS.map((metal) => (
@@ -118,6 +143,9 @@ const customs = await getCustoms();
 </PageLayout>
 
 <style>
+  .quote-ack { margin-top: var(--s-3); display: grid; gap: var(--s-2); }
+  .quote-ack[hidden] { display: none; }
+
   .customs { display: grid; gap: var(--s-7); }
 
   .customs__gallery {
@@ -144,4 +172,18 @@ const customs = await getCustoms();
 <script>
   import { wireContactForm } from '../lib/contact-form.ts';
   document.querySelectorAll<HTMLFormElement>('[data-contact-form][data-kind="custom"]').forEach(wireContactForm);
+
+  // A country she ships to by quote: show her note and require the tick.
+  const country = document.querySelector<HTMLSelectElement>('[data-ship-country]');
+  const ack = document.querySelector<HTMLElement>('[data-quote-ack]');
+  const ackBox = document.querySelector<HTMLInputElement>('[data-quote-ack-box]');
+  const ackNote = document.querySelector<HTMLElement>('[data-quote-ack-note]');
+  country?.addEventListener('change', () => {
+    const note = country.selectedOptions[0]?.dataset.quoteNote ?? '';
+    if (!ack || !ackBox || !ackNote) return;
+    ack.hidden = !note;
+    ackNote.textContent = note;
+    ackBox.required = Boolean(note);
+    if (!note) ackBox.checked = false;
+  });
 </script>

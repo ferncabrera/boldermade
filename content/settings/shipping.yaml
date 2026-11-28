@@ -1,46 +1,84 @@
-# Flat-rate shipping by destination zone.
+# Shipping options, copied from the Squarespace settings on 28 November 2026.
 #
-# These are WORKING DEFAULTS in the right ballpark for a small insured parcel
-# out of Toronto — not Samantha's real Squarespace rates. Replace them with the
-# real figures and untick `provisional`.
+# Each option covers some countries (and, where `regions` is filled in, only
+# those provinces), costs `perOrder` plus `perItem` for each item — both in
+# cents — and may be a pick-up. A customer sees every option that covers their
+# address and picks one.
 #
-# Editable in Keystatic under Settings -> Shipping. Rates are content, not code.
+# NOT FINAL: Squarespace lists 20 countries under the first "Tracked
+# International" and only three were visible when this was copied (Romania,
+# Ireland, United Kingdom). The other 17 still have to be added below. Until
+# they are, customers there are told to get in touch. Set `provisional: false`
+# once the list is complete.
 provisional: true
-zones:
-  - label: Canada
+options:
+  - label: Local pick-up
     countries:
       - CA
-    rate: 1500
-    minDays: 3
-    maxDays: 8
-  - label: United States
+    regions:
+      - "ON"
+    perOrder: 0
+    perItem: 0
+    pickup: true
+    note: Pick-up is in Toronto. I'll email you to arrange a time.
+  - label: Oceania (DM or email for discounted shipping)
     countries:
-      - US
-    rate: 2500
-    minDays: 5
-    maxDays: 12
-  - label: International
-    countries:
-      - GB
       - AU
+      - FJ
       - NZ
+    regions: []
+    perOrder: 4000
+    perItem: 0
+    pickup: false
+    note: ""
+  - label: Canada-wide, tracked
+    countries:
+      - CA
+    regions: []
+    perOrder: 2000
+    perItem: 0
+    pickup: false
+    note: ""
+  - label: Tracked International
+    countries:
+      - RO
       - IE
-      - FR
-      - DE
-      - NL
-      - BE
-      - DK
-      - SE
-      - NO
-      - FI
-      - IT
-      - ES
-      - PT
-      - AT
-      - CH
-      - JP
-      - SG
-      - KR
-    rate: 3500
-    minDays: 10
-    maxDays: 21
+      - GB
+    regions: []
+    perOrder: 3500
+    perItem: 0
+    pickup: false
+    note: ""
+  - label: Tracked International
+    countries:
+      - "NO"
+    regions: []
+    perOrder: 3500
+    perItem: 0
+    pickup: false
+    note: ""
+  - label: Ontario delivery (untracked)
+    countries:
+      - CA
+    regions:
+      - "ON"
+    perOrder: 500
+    perItem: 0
+    pickup: false
+    note: For Ontario addresses only.
+  - label: Ontario delivery (tracked)
+    countries:
+      - CA
+    regions:
+      - "ON"
+    perOrder: 1000
+    perItem: 500
+    pickup: false
+    note: For Ontario addresses only.
+byQuote:
+  - countries:
+      - US
+    note: >-
+      Shipping to the United States is paused because of tariffs, but I can
+      still send your order if you're happy to cover the shipping. Ask me for a
+      quote and I'll reply with the price and a payment link.

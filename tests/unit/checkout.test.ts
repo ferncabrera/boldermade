@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_LINES, MAX_QTY, SCARCE_SESSION_SECONDS, planCheckout, soldKey, zoneFor } from '../../src/lib/checkout.ts';
+import { MAX_LINES, MAX_QTY, SCARCE_SESSION_SECONDS, planCheckout, soldKey } from '../../src/lib/checkout.ts';
 import type { CatalogEntry } from '../../src/lib/catalog.ts';
-import type { ShippingConfig } from '../../src/lib/shipping.ts';
+import { destinations, needsRegion, optionsFor, shippingCost, type ShippingConfig, type ShippingOption } from '../../src/lib/shipping-rules.ts';
 
 const catalog: CatalogEntry[] = [
   { slug: 'one-off', title: 'one off', sizing: 'fixed', anySizes: [], variants: [{ size: '', price: 28500, stock: 1 }] },
@@ -18,24 +18,36 @@ const catalog: CatalogEntry[] = [
   },
 ];
 
+const option = (over: Partial<ShippingOption>): ShippingOption => ({
+  label: 'Option', countries: ['CA'], regions: [], perOrder: 0, perItem: 0, pickup: false, note: '', ...over,
+});
+
+// Shaped like the real thing: several ways to reach Ontario, one for the rest
+// of Canada, flat rates abroad, and one country that is by quote only.
 const shipping: ShippingConfig = {
   provisional: false,
-  zones: [
-    { label: 'Canada', countries: ['CA'], rate: 1500, minDays: 3, maxDays: 8 },
-    { label: 'United States', countries: ['US'], rate: 2500, minDays: 5, maxDays: 12 },
-    { label: 'International', countries: ['GB', 'AU'], rate: 3500, minDays: 10, maxDays: 21 },
+  options: [
+    option({ label: 'Local pick-up', regions: ['ON'], pickup: true, note: 'Pick-up is in Toronto.' }),
+    option({ label: 'Oceania', countries: ['AU', 'NZ'], perOrder: 4000 }),
+    option({ label: 'Canada-wide, tracked', perOrder: 2000 }),
+    option({ label: 'Tracked International', countries: ['GB', 'IE'], perOrder: 3500 }),
+    option({ label: 'Ontario delivery (untracked)', regions: ['ON'], perOrder: 500, note: 'For Ontario addresses only.' }),
+    option({ label: 'Ontario delivery (tracked)', regions: ['ON'], perOrder: 1000, perItem: 500 }),
   ],
+  byQuote: [{ countries: ['US'], note: 'Shipping to the United States is quoted. Ask me.' }],
 };
 
 const ctx = { catalog, shipping, origin: 'https://www.boldermade.ca', now: 1_800_000_000 };
-const plan = (items: unknown, country: unknown = 'CA') => planCheckout({ items, country }, ctx);
-const ok = (items: unknown, country: unknown = 'CA') => {
-  const p = plan(items, country);
+type Where = { country?: unknown; region?: unknown; shipping?: unknown };
+const GB: Where = { country: 'GB' };
+const plan = (items: unknown, where: Where = GB) => planCheckout({ items, ...where }, ctx);
+const ok = (items: unknown, where: Where = GB) => {
+  const p = plan(items, where);
   if (!p.ok) throw new Error(`expected a plan, got: ${p.error}`);
   return p;
 };
-const refused = (items: unknown, country: unknown = 'CA') => {
-  const p = plan(items, country);
+const refused = (items: unknown, where: Where = GB) => {
+  const p = plan(items, where);
   if (p.ok) throw new Error('expected a refusal');
   return p;
 };
@@ -113,33 +125,110 @@ describe('stock', () => {
   });
 });
 
+const one = [{ slug: 'one-off', size: '', qty: 1 }];
+/** Stripe types each custom-text slot as an object or '' (to clear it); here it is always the object. */
+const messageOf = (slot: unknown) => (slot as { message: string }).message;
+const ON = (shipping?: string): Where => ({ country: 'CA', region: 'ON', shipping });
+
 describe('shipping follows the destination', () => {
-  it('offers exactly one rate, the destination zone’s', () => {
-    for (const [country, rate, label] of [['CA', 1500, 'Canada'], ['US', 2500, 'United States'], ['AU', 3500, 'International']] as const) {
-      const p = ok([{ slug: 'one-off', size: '', qty: 1 }], country);
-      expect(p.params.shipping_options).toHaveLength(1);
-      const data = p.params.shipping_options![0]!.shipping_rate_data!;
-      expect(data.fixed_amount).toEqual({ amount: rate, currency: 'cad' });
-      expect(data.display_name).toContain(label);
-    }
+  it('gives Stripe exactly one rate: the option the customer chose', () => {
+    const p = ok(one, ON('Canada-wide, tracked'));
+    expect(p.params.shipping_options).toHaveLength(1);
+    const rate = p.params.shipping_options![0]!.shipping_rate_data!;
+    expect(rate.display_name).toBe('Canada-wide, tracked');
+    expect(rate.fixed_amount).toEqual({ amount: 2000, currency: 'cad' });
   });
 
-  it('only accepts an address inside the zone that was paid for', () => {
-    const us = ok([{ slug: 'one-off', size: '', qty: 1 }], 'US');
-    expect(us.params.shipping_address_collection!.allowed_countries).toEqual(['US']);
-    const intl = ok([{ slug: 'one-off', size: '', qty: 1 }], 'gb');
-    expect(intl.params.shipping_address_collection!.allowed_countries).toEqual(['GB', 'AU']);
+  it('needs no choosing when a destination has one option', () => {
+    const p = ok(one, { country: 'AU' });
+    expect(p.shipping.option.label).toBe('Oceania');
+    expect(p.shipping.cost).toBe(4000);
+  });
+
+  it('will not guess between several options', () => {
+    expect(refused(one, ON()).error).toMatch(/delivery option/i);
+    expect(refused(one, ON('Made-up option')).error).toMatch(/delivery option/i);
+  });
+
+  it('asks for a province only where options depend on it', () => {
+    expect(refused(one, { country: 'CA' }).error).toMatch(/province/i);
+    expect(plan(one, { country: 'GB' }).ok).toBe(true);
+  });
+
+  it('offers Ontario-only options to Ontario and nobody else', () => {
+    expect(optionsFor(shipping, 'CA', 'ON').map((o) => o.label)).toEqual([
+      'Local pick-up', 'Canada-wide, tracked', 'Ontario delivery (untracked)', 'Ontario delivery (tracked)',
+    ]);
+    expect(optionsFor(shipping, 'CA', 'BC').map((o) => o.label)).toEqual(['Canada-wide, tracked']);
+    // Someone in BC cannot pay the Ontario rate by naming it.
+    expect(refused(one, { country: 'CA', region: 'BC', shipping: 'Ontario delivery (untracked)' }).status).toBe(400);
+  });
+
+  it('adds the per-item charge for every item in the cart', () => {
+    const items = [{ slug: 'pair', size: '', qty: 2 }, { slug: 'sized', size: '7', qty: 1 }];
+    const p = ok(items, ON('Ontario delivery (tracked)'));
+    expect(p.shipping.cost).toBe(1000 + 500 * 3);
+    expect(p.params.shipping_options![0]!.shipping_rate_data!.fixed_amount!.amount).toBe(2500);
+  });
+
+  it('only accepts an address in the countries the chosen option covers', () => {
+    expect(ok(one, { country: 'ie' }).params.shipping_address_collection!.allowed_countries).toEqual(['GB', 'IE']);
+    expect(ok(one, ON('Canada-wide, tracked')).params.shipping_address_collection!.allowed_countries).toEqual(['CA']);
+  });
+
+  it('says on the payment page when a rate is for one province', () => {
+    const p = ok(one, ON('Ontario delivery (untracked)'));
+    expect(messageOf(p.params.custom_text!.shipping_address)).toBe('For Ontario addresses only.');
+  });
+
+  it('takes no address and charges nothing for a free pick-up, but says what was chosen', () => {
+    const p = ok(one, ON('Local pick-up'));
+    expect(p.params.shipping_address_collection).toBeUndefined();
+    expect(p.params.shipping_options).toBeUndefined();
+    expect(messageOf(p.params.custom_text!.submit)).toContain('Local pick-up. Pick-up is in Toronto.');
+    expect(p.params.metadata!.shipping).toBe('Local pick-up');
   });
 
   it('needs a destination, and one that is served', () => {
-    expect(refused([{ slug: 'one-off', size: '', qty: 1 }], '').error).toMatch(/shipping to/i);
-    expect(refused([{ slug: 'one-off', size: '', qty: 1 }], null).status).toBe(400);
-    expect(refused([{ slug: 'one-off', size: '', qty: 1 }], 'ZZ').status).toBe(400);
+    expect(refused(one, { country: '' }).error).toMatch(/shipping to/i);
+    expect(refused(one, {}).status).toBe(400);
+    expect(refused(one, { country: 'ZZ' }).error).toMatch(/isn’t set up/);
+  });
+});
+
+describe('a country she ships to by quote', () => {
+  it('cannot be checked out, and is told why in her words', () => {
+    const p = refused(one, { country: 'US' });
+    expect(p.status).toBe(400);
+    expect(p.error).toBe('Shipping to the United States is quoted. Ask me.');
   });
 
-  it('zoneFor finds a zone by country code', () => {
-    expect(zoneFor(shipping, 'AU')?.label).toBe('International');
-    expect(zoneFor(shipping, 'BR')).toBeUndefined();
+  it('is still offered as a destination, marked as by quote', () => {
+    expect(destinations(shipping).find((d) => d.code === 'US')).toEqual({ code: 'US', byQuote: true });
+    expect(destinations(shipping).find((d) => d.code === 'CA')).toEqual({ code: 'CA', byQuote: false });
+    expect(needsRegion(shipping, 'US')).toBe(false);
+  });
+});
+
+describe('the policy line on the payment page', () => {
+  it('is added beside the Pay button, with links made absolute', () => {
+    const p = planCheckout({ items: one, country: 'GB' }, { ...ctx, checkoutNote: 'You agree to the [returns policy](/policies/returns).' });
+    if (!p.ok) throw new Error(p.error);
+    expect(messageOf(p.params.custom_text!.submit)).toBe(
+      'You agree to the [returns policy](https://www.boldermade.ca/policies/returns).'
+    );
+  });
+
+  it('is left out when there is none', () => {
+    expect(ok(one).params.custom_text).toBeUndefined();
+  });
+});
+
+describe('shipping arithmetic', () => {
+  it('is per order plus per item', () => {
+    expect(shippingCost(option({ perOrder: 1000, perItem: 500 }), 1)).toBe(1500);
+    expect(shippingCost(option({ perOrder: 2000 }), 4)).toBe(2000);
+    expect(shippingCost(option({}), 3)).toBe(0);
   });
 });
 
@@ -148,7 +237,7 @@ describe('malformed carts', () => {
     expect(refused([]).status).toBe(400);
     expect(planCheckout(null, ctx).ok).toBe(false);
     expect(planCheckout('nonsense', ctx).ok).toBe(false);
-    expect(planCheckout({ items: 'x', country: 'CA' }, ctx).ok).toBe(false);
+    expect(planCheckout({ items: 'x', country: 'GB' }, ctx).ok).toBe(false);
   });
 
   it('refuses silly quantities', () => {
@@ -165,8 +254,10 @@ describe('malformed carts', () => {
 
 describe('what the webhook reads back', () => {
   it('writes one metadata entry per line, plus the destination', () => {
-    const p = ok([{ slug: 'one-off', size: '', qty: 1 }, { slug: 'sized', size: '12', qty: 2 }], 'US');
-    expect(p.params.metadata).toEqual({ country: 'US', item_0: 'one-off||1', item_1: 'sized|12|2' });
+    const p = ok([{ slug: 'one-off', size: '', qty: 1 }, { slug: 'sized', size: '12', qty: 2 }], ON('Canada-wide, tracked'));
+    expect(p.params.metadata).toEqual({
+      country: 'CA', region: 'ON', shipping: 'Canada-wide, tracked', item_0: 'one-off||1', item_1: 'sized|12|2',
+    });
   });
 
   it('returns to this site', () => {

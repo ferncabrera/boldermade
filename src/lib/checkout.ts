@@ -7,19 +7,30 @@
  * Two invariants live here.
  *
  * 1. Money comes from the catalogue, never from the request. The browser sends
- *    {slug, size, qty} and a destination country. A design where the client
- *    supplies a price is trivially exploitable.
+ *    {slug, size, qty}, a destination and the name of a shipping option. A
+ *    design where the client supplies a price is trivially exploitable.
  *
- * 2. The shipping rate is fixed by the destination BEFORE the session exists.
- *    Stripe's hosted Checkout treats `shipping_options` as a menu the customer
- *    picks from; it cannot tie a rate to an address. So we offer exactly one
- *    rate — the destination zone's — and restrict the address form to that
- *    zone's countries. Passing every zone would let a buyer in Australia choose
- *    "Canada shipping".
+ * 2. Shipping is settled BEFORE the session exists. Stripe's hosted Checkout
+ *    treats `shipping_options` as a menu; it cannot tie a rate to an address.
+ *    So the customer picks their destination and option in the cart, and Stripe
+ *    is given exactly that one rate and will only take an address in that
+ *    option's countries. Passing every option would let a buyer in Australia
+ *    choose "Ontario delivery".
+ *
+ *    A province cannot be enforced that way — Stripe restricts by country
+ *    only — so an Ontario-only option says so on the payment page, and the
+ *    webhook flags an order whose address is elsewhere.
  */
 import type Stripe from 'stripe';
 import type { CatalogEntry } from './catalog.ts';
-import type { ShippingConfig, Zone } from './shipping.ts';
+import {
+  needsRegion,
+  optionsFor,
+  quoteNoteFor,
+  shippingCost,
+  type ShippingConfig,
+  type ShippingOption,
+} from './shipping-rules.ts';
 import { isStandardSize } from './sizes.ts';
 
 export const MAX_LINES = 20;
@@ -38,7 +49,12 @@ export interface ResolvedLine {
 }
 
 export type CheckoutPlan =
-  | { ok: true; params: Stripe.Checkout.SessionCreateParams; lines: ResolvedLine[]; zone: Zone }
+  | {
+      ok: true;
+      params: Stripe.Checkout.SessionCreateParams;
+      lines: ResolvedLine[];
+      shipping: { option: ShippingOption; cost: number };
+    }
   | { ok: false; status: 400 | 409; error: string };
 
 export interface CheckoutContext {
@@ -48,26 +64,23 @@ export interface CheckoutContext {
   origin: string;
   /** Seconds since the epoch. */
   now: number;
+  /** A line for the payment page, from the returns policy. May contain [links](/…). */
+  checkoutNote?: string;
 }
 
 const fail = (status: 400 | 409, error: string): CheckoutPlan => ({ ok: false, status, error });
 
-export function zoneFor(shipping: ShippingConfig, country: string): Zone | undefined {
-  return shipping.zones.find((z) => z.countries.includes(country));
-}
+/** Site-relative links in a note become absolute: Stripe's page is on another domain. */
+const absoluteLinks = (text: string, origin: string) => text.replace(/\]\(\/(?!\/)/g, `](${origin}/`);
 
 export function planCheckout(input: unknown, ctx: CheckoutContext): CheckoutPlan {
-  const body = (input ?? {}) as { items?: unknown; country?: unknown };
+  const body = (input ?? {}) as { items?: unknown; country?: unknown; region?: unknown; shipping?: unknown };
 
   const items = Array.isArray(body.items) ? body.items : [];
   if (!items.length) return fail(400, 'Your cart is empty.');
   if (items.length > MAX_LINES) return fail(400, 'Too many items.');
 
-  const country = typeof body.country === 'string' ? body.country.trim().toUpperCase() : '';
-  if (!country) return fail(400, 'Please choose where your order is shipping to.');
-  const zone = zoneFor(ctx.shipping, country);
-  if (!zone) return fail(400, 'Shipping to that country isn’t set up yet — please get in touch and it can be added.');
-
+  // ---- what is being bought -------------------------------------------------
   const bySlug = new Map(ctx.catalog.map((c) => [c.slug, c]));
   const lines: ResolvedLine[] = [];
 
@@ -114,7 +127,33 @@ export function planCheckout(input: unknown, ctx: CheckoutContext): CheckoutPlan
     });
   }
 
-  const metadata: Record<string, string> = { country };
+  // ---- where it is going, and how -------------------------------------------
+  const country = typeof body.country === 'string' ? body.country.trim().toUpperCase() : '';
+  const region = typeof body.region === 'string' ? body.region.trim().toUpperCase() : '';
+  const chosen = typeof body.shipping === 'string' ? body.shipping.trim() : '';
+
+  if (!country) return fail(400, 'Please choose where your order is shipping to.');
+
+  const quoteNote = quoteNoteFor(ctx.shipping, country);
+  if (quoteNote) return fail(400, quoteNote);
+
+  if (needsRegion(ctx.shipping, country) && !region) return fail(400, 'Please choose your province.');
+
+  const available = optionsFor(ctx.shipping, country, region);
+  if (!available.length) {
+    return fail(400, 'Shipping to that country isn’t set up yet — please get in touch and it can be added.');
+  }
+
+  // With one option there is nothing to choose. With several, the customer
+  // must have chosen: guessing could turn a delivery into a pick-up.
+  const option = chosen ? available.find((o) => o.label === chosen) : available.length === 1 ? available[0] : undefined;
+  if (!option) return fail(400, 'Please choose a delivery option.');
+
+  const itemCount = lines.reduce((n, l) => n + l.qty, 0);
+  const cost = shippingCost(option, itemCount);
+
+  // ---- the session ----------------------------------------------------------
+  const metadata: Record<string, string> = { country, region, shipping: option.label };
   lines.forEach((l, i) => { metadata[`item_${i}`] = `${l.slug}|${l.size}|${l.qty}`; });
 
   const params: Stripe.Checkout.SessionCreateParams = {
@@ -131,34 +170,46 @@ export function planCheckout(input: unknown, ctx: CheckoutContext): CheckoutPlan
         },
       },
     })),
-    shipping_address_collection: {
-      allowed_countries: zone.countries as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry[],
-    },
-    shipping_options: [
-      {
-        shipping_rate_data: {
-          type: 'fixed_amount',
-          fixed_amount: { amount: zone.rate, currency: 'cad' },
-          display_name: `Shipping — ${zone.label}`,
-          delivery_estimate: {
-            minimum: { unit: 'business_day', value: zone.minDays },
-            maximum: { unit: 'business_day', value: zone.maxDays },
-          },
-        },
-      },
-    ],
     billing_address_collection: 'auto',
     metadata,
     success_url: `${ctx.origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${ctx.origin}/shop`,
   };
 
+  // A free pick-up has nothing to charge and nowhere to send, so it adds
+  // nothing to the session; what was chosen travels in the metadata and in the
+  // note beside the Pay button.
+  if (!option.pickup) {
+    params.shipping_address_collection = {
+      allowed_countries: option.countries as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry[],
+    };
+  }
+  if (!option.pickup || cost > 0) {
+    params.shipping_options = [
+      {
+        shipping_rate_data: {
+          type: 'fixed_amount',
+          fixed_amount: { amount: cost, currency: 'cad' },
+          display_name: option.label,
+        },
+      },
+    ];
+  }
+
+  const customText: NonNullable<Stripe.Checkout.SessionCreateParams['custom_text']> = {};
+  if (option.note && !option.pickup) customText.shipping_address = { message: option.note };
+  const submit = [option.pickup ? `${option.label}. ${option.note}`.trim() : '', ctx.checkoutNote ?? '']
+    .filter(Boolean)
+    .join(' ');
+  if (submit) customText.submit = { message: absoluteLinks(submit, ctx.origin).slice(0, 1200) };
+  if (Object.keys(customText).length) params.custom_text = customText;
+
   // A one-off piece is only marked sold when a payment completes, so it stays
   // buyable by others for as long as an unpaid session lives — 24 hours by
   // default. Hold scarce pieces for the minimum instead.
   if (lines.some((l) => l.scarce)) params.expires_at = ctx.now + SCARCE_SESSION_SECONDS;
 
-  return { ok: true, params, lines, zone };
+  return { ok: true, params, lines, shipping: { option, cost } };
 }
 
 /** The KV key that marks a scarce variant as sold since the last build. */

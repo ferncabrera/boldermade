@@ -10,7 +10,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, checkout, forms, tests | ✅ 53 unit + 77 browser tests pass, locally and on GitHub |
+| Site, checkout, forms, tests | ✅ 71 unit + 85 browser tests pass, locally and on GitHub |
 | Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
@@ -35,7 +35,7 @@ workflow:
 
 1. shrink any oversized new photos and commit them back
 2. typecheck, unit tests
-3. check the content (prices, stock, shipping zones), then build
+3. check the content (prices, stock, shipping options), then build
 4. browser tests against the built site on the real Workers runtime
 5. preflight
 6. deploy

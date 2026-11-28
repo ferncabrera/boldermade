@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { anySize, dollars, oneOff, sized, sold, zones } from './fixtures.ts';
+import { anySize, byQuote, costOf, dollars, multi, oneOff, simple, sized, sold, type Destination } from './fixtures.ts';
 
 const drawer = (page: Page) => page.locator('[data-cart-drawer]');
 
@@ -11,6 +11,14 @@ async function interceptCheckout(page: Page) {
     await route.fulfill({ json: { url: '/checkout/success?session_id=cs_test_e2e' } });
   });
   return bodies;
+}
+
+const priceOf = (cents: number) => (cents === 0 ? 'Free' : dollars(cents));
+
+/** Chooses a destination in the open cart, and a province where one is asked for. */
+async function shipTo(page: Page, where: Destination) {
+  await page.locator('[data-cart-country]').selectOption(where.country);
+  if (where.region) await page.locator('[data-cart-region]').selectOption(where.region);
 }
 
 test.describe('cart and checkout', () => {
@@ -28,24 +36,85 @@ test.describe('cart and checkout', () => {
     await expect(page.locator('[data-cart-subtotal]')).toHaveText(dollars(price));
     await expect(page.locator('[data-cart-count]').first()).toHaveText('1');
 
-    // Each zone charges its own rate, and the total follows.
-    for (const zone of zones) {
-      await page.locator('[data-cart-country]').selectOption(zone.countries[0]!);
-      await expect(page.locator('[data-cart-shipping]')).toHaveText(dollars(zone.rate));
-      await expect(page.locator('[data-cart-total]')).toHaveText(dollars(price + zone.rate));
-    }
+    // One way to ship there: it is shown, already chosen, and the total follows.
+    const where = simple!;
+    const cost = costOf(where.options[0]!, 1);
+    await shipTo(page, where);
+    await expect(page.locator('[data-cart-option-list] input')).toHaveCount(1);
+    await expect(page.locator('[data-cart-shipping]')).toHaveText(priceOf(cost));
+    await expect(page.locator('[data-cart-total]')).toHaveText(dollars(price + cost));
 
-    const destination = zones[0]!.countries[0]!;
-    await page.locator('[data-cart-country]').selectOption(destination);
     await page.locator('[data-cart-checkout]').click();
-
     await page.waitForURL('**/checkout/success**');
     // The browser sends what was chosen — never a price.
-    expect(bodies).toEqual([{ items: [{ slug: piece.slug, size: '', qty: 1 }], country: destination }]);
+    expect(bodies).toEqual([
+      { items: [{ slug: piece.slug, size: '', qty: 1 }], country: where.country, region: '', shipping: where.options[0]!.label },
+    ]);
 
     // Paying empties the cart.
     await expect(page.locator('[data-cart-count]').first()).toHaveText('0');
     expect(await page.evaluate(() => localStorage.getItem('bolder.cart.v1'))).toBe('[]');
+  });
+
+  test('several ways to ship: the customer must choose, and pays for that one', async ({ page }) => {
+    test.skip(!oneOff || !multi, 'needs an in-stock piece and a destination with more than one option');
+    const piece = oneOff!;
+    const where = multi!;
+    const bodies = await interceptCheckout(page);
+
+    await page.goto(`/shop/p/${piece.slug}`);
+    await page.locator('[data-add-btn]').click();
+
+    await page.locator('[data-cart-country]').selectOption(where.country);
+    if (where.region) {
+      // Options depend on the province, so nothing is offered until it is known.
+      await expect(page.locator('[data-cart-shipping]')).toHaveText('Choose a province');
+      await expect(page.locator('[data-cart-options]')).toBeHidden();
+      await page.locator('[data-cart-region]').selectOption(where.region);
+    }
+
+    const radios = page.locator('[data-cart-option-list] input');
+    await expect(radios).toHaveCount(where.options.length);
+    await expect(page.locator('[data-cart-shipping]')).toHaveText('Choose a delivery option');
+
+    // Nothing is assumed: checking out without choosing goes nowhere.
+    await page.locator('[data-cart-checkout]').click();
+    await expect(page.locator('[data-cart-error]')).toContainText('delivery option');
+    expect(bodies).toHaveLength(0);
+
+    // Each option shows its own price, and choosing one sets the total.
+    for (const [i, option] of where.options.entries()) {
+      await expect(page.locator(`[data-option-price="${i}"]`)).toHaveText(priceOf(costOf(option, 1)));
+    }
+    const pick = where.options.find((o) => o.perItem > 0) ?? where.options[where.options.length - 1]!;
+    await page.locator('[data-cart-option-list] label', { hasText: pick.label }).first().click();
+    await expect(page.locator('[data-cart-total]')).toHaveText(dollars(piece.variants[0]!.price + costOf(pick, 1)));
+
+    await page.locator('[data-cart-checkout]').click();
+    await page.waitForURL('**/checkout/success**');
+    expect(bodies[0]).toMatchObject({ country: where.country, region: where.region, shipping: pick.label });
+  });
+
+  test('a country she ships to by quote: no checkout, a ready-written request instead', async ({ page }) => {
+    test.skip(!oneOff || !byQuote, 'needs an in-stock piece and a by-quote country');
+    const piece = oneOff!;
+    const country = byQuote!.countries[0]!;
+    const bodies = await interceptCheckout(page);
+
+    await page.goto(`/shop/p/${piece.slug}`);
+    await page.locator('[data-add-btn]').click();
+    await page.locator('[data-cart-country]').selectOption(country);
+
+    await expect(page.locator('[data-cart-quote-note]')).toHaveText(byQuote!.note);
+    await expect(page.locator('[data-cart-checkout]')).toBeHidden();
+    await expect(page.locator('[data-cart-options]')).toBeHidden();
+
+    await page.locator('[data-cart-quote-link]').click();
+    await page.waitForURL(`**/contact?quote=${country}`);
+    // The message is written for them, with what is in their cart.
+    const message = page.locator('form[data-kind="message"] textarea[name="message"]');
+    await expect(message).toHaveValue(new RegExp(`quote for shipping to: .+[\\s\\S]*${piece.title}`));
+    expect(bodies).toHaveLength(0);
   });
 
   test('checkout waits for a destination', async ({ page, context }) => {
@@ -88,7 +157,7 @@ test.describe('cart and checkout', () => {
     await expect(drawer(page).locator('.line')).toContainText(dearest.size);
     await expect(page.locator('[data-cart-subtotal]')).toHaveText(dollars(dearest.price));
 
-    await page.locator('[data-cart-country]').selectOption(zones[0]!.countries[0]!);
+    await shipTo(page, simple!);
     await page.locator('[data-cart-checkout]').click();
     await page.waitForURL('**/checkout/success**');
     expect(bodies[0]).toMatchObject({ items: [{ slug: piece.slug, size: dearest.size, qty: 1 }] });
@@ -105,7 +174,7 @@ test.describe('cart and checkout', () => {
     // One price whatever the size — this once showed $0.
     await expect(page.locator('[data-cart-subtotal]')).toHaveText(dollars(piece.variants[0]!.price));
 
-    await page.locator('[data-cart-country]').selectOption(zones[0]!.countries[0]!);
+    await shipTo(page, simple!);
     await page.locator('[data-cart-checkout]').click();
     await page.waitForURL('**/checkout/success**');
     expect(bodies[0]).toMatchObject({ items: [{ slug: piece.slug, size: '6.5', qty: 1 }] });
@@ -137,7 +206,7 @@ test.describe('cart and checkout', () => {
     );
     await page.goto(`/shop/p/${oneOff!.slug}`);
     await page.locator('[data-add-btn]').click();
-    await page.locator('[data-cart-country]').selectOption(zones[0]!.countries[0]!);
+    await shipTo(page, simple!);
     await page.locator('[data-cart-checkout]').click();
     await expect(page.locator('[data-cart-error]')).toContainText('has just sold');
     await expect(page.locator('[data-cart-checkout]')).toBeEnabled();

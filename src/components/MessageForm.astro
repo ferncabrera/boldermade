@@ -32,4 +32,25 @@ import Turnstile from './Turnstile.astro';
 <script>
   import { wireContactForm } from '../lib/contact-form.ts';
   document.querySelectorAll<HTMLFormElement>('[data-contact-form][data-kind="message"]').forEach(wireContactForm);
+
+  /* Arriving from the cart with ?quote=US: write the request for them, with
+     what is in their cart, so all they add is an email address and a postcode. */
+  const quote = new URLSearchParams(location.search).get('quote');
+  const box = document.querySelector<HTMLTextAreaElement>('[data-contact-form][data-kind="message"] textarea[name="message"]');
+  if (quote && /^[A-Za-z]{2}$/.test(quote) && box && !box.value) {
+    const place = new Intl.DisplayNames(['en'], { type: 'region' }).of(quote.toUpperCase()) ?? quote;
+    const pieces = (JSON.parse(document.getElementById('bolder-catalog')?.textContent || '{}').pieces ?? {}) as Record<string, { title: string }>;
+    let cart: { slug: string; size: string; qty: number }[] = [];
+    try { cart = JSON.parse(localStorage.getItem('bolder.cart.v1') || '[]'); } catch { /* an unreadable cart is just an empty one */ }
+    const lines = cart
+      .filter((l) => pieces[l.slug])
+      .map((l) => `- ${l.qty} × ${pieces[l.slug]!.title}${l.size ? `, size ${l.size}` : ''}`);
+    box.value = [
+      `Hi! Could I get a quote for shipping to: ${place}?`,
+      '',
+      ...(lines.length ? ['I’d like:', ...lines, ''] : []),
+      'My postal / zip code is: ',
+    ].join('\n');
+    box.rows = Math.max(box.rows, lines.length + 6);
+  }
 </script>

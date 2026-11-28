@@ -40,7 +40,7 @@ locally but waits on an account that does not exist yet.
 | P1-3 | Staging and production share a Worker | **Done.** `[env.staging]`, own KV, no `GITHUB_REPO` |
 | P1-4 | No inspiration upload; no abuse control | **Done.** Browser-side shrink to JPEG, email attachment, nothing stored. Rate limit (tested), honeypot (tested), Turnstile (wired, needs keys) |
 | P1-5 | Stale data; destructive importer | **Done.** `npm run sync` reads the live shop, reports, and applies with `--write`, keeping repo-owned fields. Two new pieces, sale prices and stock brought in on the 27th |
-| P1-6 | Old dependencies, no tests | **Done.** 53 unit and 77 browser tests. Astro 5 → 7, Keystatic 5 → 6, Stripe 18 → 23; `npm audit` reports nothing. The Cloudflare adapter was removed rather than upgraded |
+| P1-6 | Old dependencies, no tests | **Done.** 71 unit and 85 browser tests. Astro 5 → 7, Keystatic 5 → 6, Stripe 18 → 23; `npm audit` reports nothing. The Cloudflare adapter was removed rather than upgraded |
 | P1-7 | No way to measure the outcome | **Wired.** Optional Cloudflare Web Analytics and Search Console tags. The Search Console property itself is still yours to create, and it should happen before cutover, not after |
 | P1-8 | Copy Samantha has not seen | **Open.** Policies and sizing carry a "Still a draft" tick box she controls; preflight lists them until she unticks it |
 | P1-9 | Nothing has run on real infrastructure | **Still true**, and now the main risk. See below |
@@ -145,7 +145,7 @@ is untouched and a hosted editor can be put back.
 
 - Staging secrets and a sandbox webhook, then the checkout test on staging
 - One session with Samantha trying the editing flow, with a photo
-- Real shipping zones and rates
+- The 17 countries missing from "Tracked International" (shipping options are otherwise her Squarespace settings, copied 28 November; the United States is by quote)
 - Lead time for made-to-order rings
 - Sign-off on policies and sizing
 - The three FAQ videos, if she wants them on the new site

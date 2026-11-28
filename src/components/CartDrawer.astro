@@ -28,9 +28,10 @@ const lookup = Object.fromEntries(
   ] as const))
 );
 
-/* Destination is chosen HERE, before Stripe, because hosted Checkout cannot tie
-   a shipping rate to an address — see src/lib/checkout.ts. */
-const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countries, rate: z.rate }));
+/* Destination and delivery option are chosen HERE, before Stripe, because hosted
+   Checkout cannot tie a shipping rate to an address — see src/lib/checkout.ts.
+   The cart works them out with the same functions the Worker uses. */
+const shipping = { options: SHIPPING.options, byQuote: SHIPPING.byQuote, provisional: SHIPPING.provisional };
 ---
 
 <div class="drawer" data-cart-drawer hidden>
@@ -54,6 +55,23 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
         <p class="field__help">Not listed? <a href="/contact">Let me know</a> and I’ll add it.</p>
       </div>
 
+      <div class="field drawer__ship" data-cart-region-field hidden>
+        <label class="field__label" for="cart-region">Province</label>
+        <select class="select" id="cart-region" data-cart-region>
+          <option value="">Choose a province</option>
+        </select>
+      </div>
+
+      <fieldset class="drawer__options" data-cart-options hidden>
+        <legend class="field__label">Delivery</legend>
+        <div data-cart-option-list></div>
+      </fieldset>
+
+      <div class="drawer__quote" data-cart-quote hidden>
+        <p data-cart-quote-note></p>
+        <a class="btn btn--primary btn--block btn--lg" data-cart-quote-link href="/contact">Ask for a shipping quote</a>
+      </div>
+
       <dl class="drawer__sums">
         <div><dt>Subtotal</dt><dd data-cart-subtotal>$0</dd></div>
         <div><dt>Shipping</dt><dd data-cart-shipping>—</dd></div>
@@ -66,11 +84,20 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
   </aside>
 </div>
 
-<script is:inline type="application/json" id="bolder-catalog" set:html={safeJson({ pieces: lookup, zones })} />
+<script is:inline type="application/json" id="bolder-catalog" set:html={safeJson({ pieces: lookup, shipping })} />
 
 <script>
   import { $cart, $cartOpen, setQty, removeFromCart, type CartLine } from '../lib/cart.ts';
   import { escapeHtml } from '../lib/html.ts';
+  import {
+    REGIONS,
+    destinations,
+    needsRegion,
+    optionsFor,
+    quoteNoteFor,
+    shippingCost,
+    type ShippingConfig,
+  } from '../lib/shipping-rules.ts';
 
   interface Entry {
     title: string;
@@ -92,31 +119,81 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
   const errorEl = drawer.querySelector<HTMLElement>('[data-cart-error]')!;
   const checkoutBtn = drawer.querySelector<HTMLButtonElement>('[data-cart-checkout]')!;
 
-  interface ZoneInfo { label: string; countries: string[]; rate: number }
-  const data: { pieces: Record<string, Entry>; zones: ZoneInfo[] } = JSON.parse(
-    document.getElementById('bolder-catalog')?.textContent || '{"pieces":{},"zones":[]}'
+  const regionField = drawer.querySelector<HTMLElement>('[data-cart-region-field]')!;
+  const regionEl = drawer.querySelector<HTMLSelectElement>('[data-cart-region]')!;
+  const optionsField = drawer.querySelector<HTMLElement>('[data-cart-options]')!;
+  const optionList = drawer.querySelector<HTMLElement>('[data-cart-option-list]')!;
+  const quoteBox = drawer.querySelector<HTMLElement>('[data-cart-quote]')!;
+  const quoteNote = drawer.querySelector<HTMLElement>('[data-cart-quote-note]')!;
+  const quoteLink = drawer.querySelector<HTMLAnchorElement>('[data-cart-quote-link]')!;
+  const sums = drawer.querySelector<HTMLElement>('.drawer__sums')!;
+
+  const data: { pieces: Record<string, Entry>; shipping: ShippingConfig } = JSON.parse(
+    document.getElementById('bolder-catalog')?.textContent || '{"pieces":{},"shipping":{"options":[],"byQuote":[]}}'
   );
   const catalog = data.pieces;
+  const shipping = data.shipping;
 
-  /* ---- destination: decides the one shipping rate Stripe will be given ---- */
-  const COUNTRY_KEY = 'bolder.country';
+  /* ---- destination and delivery: decide the one rate Stripe will be given ---- */
+  const KEYS = { country: 'bolder.country', region: 'bolder.region', option: 'bolder.shipping' };
+  const recall = (key: string) => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
+  const remember = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* private mode */ } };
+
   const names = new Intl.DisplayNames(['en'], { type: 'region' });
-  const zoneOf = (code: string) => data.zones.find((z) => z.countries.includes(code));
+  const nameOf = (code: string) => names.of(code) ?? code;
+  const places = destinations(shipping).sort((a, b) => nameOf(a.code).localeCompare(nameOf(b.code)));
+  const known = (code: string) => places.some((p) => p.code === code);
 
-  for (const code of data.zones.flatMap((z) => z.countries).sort((a, b) => (names.of(a) ?? a).localeCompare(names.of(b) ?? b))) {
-    countryEl.add(new Option(names.of(code) ?? code, code));
+  for (const place of places) {
+    countryEl.add(new Option(place.byQuote ? `${nameOf(place.code)} — by quote` : nameOf(place.code), place.code));
   }
 
-  const remembered = (() => { try { return localStorage.getItem(COUNTRY_KEY) ?? ''; } catch { return ''; } })();
   // A sensible first guess from the browser's locale; the customer can change it.
   const guessed = (navigator.language.split('-')[1] ?? '').toUpperCase();
-  countryEl.value = zoneOf(remembered) ? remembered : zoneOf(guessed) ? guessed : '';
+  countryEl.value = known(recall(KEYS.country)) ? recall(KEYS.country) : known(guessed) ? guessed : '';
+  let chosenOption = recall(KEYS.option);
+
+  /** Fills the province list for the chosen country, or hides it. */
+  function syncRegions() {
+    const country = countryEl.value;
+    const wanted = needsRegion(shipping, country);
+    regionField.hidden = !wanted;
+    regionEl.length = 1;
+    if (!wanted) return;
+    for (const [code, name] of Object.entries(REGIONS[country] ?? {})) regionEl.add(new Option(name, code));
+    const saved = recall(KEYS.region);
+    regionEl.value = [...regionEl.options].some((o) => o.value === saved) ? saved : '';
+  }
+  syncRegions();
 
   countryEl.addEventListener('change', () => {
-    try { localStorage.setItem(COUNTRY_KEY, countryEl.value); } catch { /* private mode */ }
+    remember(KEYS.country, countryEl.value);
+    syncRegions();
     errorEl.hidden = true;
     render($cart.get());
   });
+  regionEl.addEventListener('change', () => {
+    remember(KEYS.region, regionEl.value);
+    errorEl.hidden = true;
+    render($cart.get());
+  });
+  optionList.addEventListener('change', (e) => {
+    chosenOption = (e.target as HTMLInputElement).value;
+    remember(KEYS.option, chosenOption);
+    errorEl.hidden = true;
+    render($cart.get());
+  });
+
+  /** What the customer has settled on so far, worked out as the Worker will. */
+  function delivery(itemCount: number) {
+    const country = countryEl.value;
+    const region = regionField.hidden ? '' : regionEl.value;
+    const quote = country ? quoteNoteFor(shipping, country) : undefined;
+    const awaitingRegion = !regionField.hidden && !region;
+    const available = country && !quote && !awaitingRegion ? optionsFor(shipping, country, region) : [];
+    const option = available.find((o) => o.label === chosenOption) ?? (available.length === 1 ? available[0] : undefined);
+    return { country, region, quote, awaitingRegion, available, option, cost: option ? shippingCost(option, itemCount) : 0 };
+  }
 
   const money = new Intl.NumberFormat('en-CA', {
     style: 'currency',
@@ -188,10 +265,45 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
       })
       .join('');
 
-    const zone = zoneOf(countryEl.value);
+    const itemCount = lines.reduce((n, l) => n + l.qty, 0);
+    const d = delivery(itemCount);
+    const priceOf = (cents: number) => (cents === 0 ? 'Free' : formatPrice(cents));
+
+    // The delivery options for this destination. One option needs no choosing.
+    optionsField.hidden = d.available.length === 0;
+    optionList.innerHTML = d.available
+      .map((o, i) => {
+        const checked = o === d.option ? 'checked' : '';
+        return `
+          <label class="option">
+            <input type="radio" name="cart-shipping" value="${escapeHtml(o.label)}" ${checked} ${d.available.length === 1 ? 'disabled' : ''}>
+            <span class="option__text">
+              <span class="option__name">${escapeHtml(o.label)}</span>
+              ${o.note ? `<span class="option__note">${escapeHtml(o.note)}</span>` : ''}
+            </span>
+            <span class="option__price" data-option-price="${i}">${priceOf(shippingCost(o, itemCount))}</span>
+          </label>`;
+      })
+      .join('');
+
+    // A country she ships to by quote: no price, no checkout, a way to ask.
+    quoteBox.hidden = !d.quote;
+    if (d.quote) {
+      quoteNote.textContent = d.quote;
+      quoteLink.href = `/contact?quote=${encodeURIComponent(d.country)}`;
+    }
+    sums.hidden = Boolean(d.quote);
+    checkoutBtn.hidden = Boolean(d.quote);
+
     subtotalEl.textContent = formatPrice(total);
-    shippingEl.textContent = zone ? formatPrice(zone.rate) : 'Choose a country';
-    totalEl.textContent = formatPrice(total + (zone?.rate ?? 0));
+    shippingEl.textContent = d.option
+      ? priceOf(d.cost)
+      : !d.country
+        ? 'Choose a country'
+        : d.awaitingRegion
+          ? 'Choose a province'
+          : 'Choose a delivery option';
+    totalEl.textContent = formatPrice(total + d.cost);
     foot.hidden = false;
   }
 
@@ -219,7 +331,7 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
   drawer.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') return $cartOpen.set(false);
     if (e.key !== 'Tab') return;
-    const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], select')];
+    const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], select, input:not([disabled])')].filter((el) => el.offsetParent !== null);
     if (!focusable.length) return;
     const first = focusable[0]!;
     const last = focusable[focusable.length - 1]!;
@@ -248,12 +360,16 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
   checkoutBtn.addEventListener('click', async () => {
     const lines = $cart.get();
     if (!lines.length) return;
-    if (!countryEl.value) {
-      errorEl.textContent = 'Please choose where your order is shipping to.';
+    const d = delivery(lines.reduce((n, l) => n + l.qty, 0));
+    const stop = (message: string, focus: HTMLElement | null) => {
+      errorEl.textContent = message;
       errorEl.hidden = false;
-      countryEl.focus();
-      return;
-    }
+      focus?.focus();
+    };
+    if (!d.country) return stop('Please choose where your order is shipping to.', countryEl);
+    if (d.awaitingRegion) return stop('Please choose your province.', regionEl);
+    if (!d.option) return stop('Please choose a delivery option.', optionList.querySelector('input'));
+
     checkoutBtn.disabled = true;
     checkoutBtn.textContent = 'Redirecting…';
     errorEl.hidden = true;
@@ -262,7 +378,7 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ items: lines, country: countryEl.value }),
+        body: JSON.stringify({ items: lines, country: d.country, region: d.region, shipping: d.option.label }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !data.url) throw new Error(data.error || 'Checkout is unavailable right now.');
@@ -333,6 +449,38 @@ const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countrie
 
   .drawer__foot { padding: var(--s-4) var(--s-5) var(--s-5); border-top: 1px solid var(--c-border); }
   .drawer__ship { margin-bottom: var(--s-4); }
+
+  /* The footer holds the delivery choices as well as the totals, so on a short
+     screen it scrolls rather than pushing the Checkout button out of reach. */
+  .drawer__foot { max-height: 72vh; overflow-y: auto; }
+  .drawer__foot [hidden] { display: none; }
+
+  .drawer__options { border: 0; padding: 0; margin: 0 0 var(--s-4); min-width: 0; }
+  .drawer__options legend { padding: 0; margin-bottom: var(--s-2); }
+
+  /* The options are written into the page by script, so Astro's scoped styles
+     cannot reach them; :global does. */
+  .drawer :global(.option) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: var(--s-3);
+    align-items: start;
+    padding: var(--s-3);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-md);
+    font-size: var(--t-sm);
+    cursor: pointer;
+  }
+  .drawer :global(.option + .option) { margin-top: var(--s-2); }
+  .drawer :global(.option:has(input:checked)) { border-color: var(--c-text-strong); }
+  .drawer :global(.option:has(input:focus-visible)) { outline: 2px solid var(--c-text-strong); outline-offset: 2px; }
+  .drawer :global(.option input) { margin-top: 0.2em; accent-color: var(--c-text-strong); }
+  .drawer :global(.option__text) { display: grid; gap: var(--s-1); }
+  .drawer :global(.option__note) { color: var(--c-text-muted); font-size: var(--t-xs); }
+  .drawer :global(.option__price) { white-space: nowrap; }
+
+  .drawer__quote { font-size: var(--t-sm); }
+  .drawer__quote p { margin: 0 0 var(--s-4); }
 
   .drawer__sums { margin: 0; display: grid; gap: var(--s-1); font-size: var(--t-sm); }
   .drawer__sums > div { display: flex; justify-content: space-between; gap: var(--s-4); }

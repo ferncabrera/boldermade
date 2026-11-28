@@ -5,15 +5,32 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { needsRegion, optionsFor, shippingCost, type ShippingConfig, type ShippingOption } from '../../src/lib/shipping-rules.ts';
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(join(process.cwd(), path), 'utf8')) as T;
 
 export interface Variant { size: string; price: number; stock: number | null }
 export interface Piece { slug: string; title: string; sizing: 'fixed' | 'any' | 'variants' | 'adjustable'; variants: Variant[] }
-export interface Zone { label: string; countries: string[]; rate: number }
-
 export const catalog = read<Piece[]>('src/generated/catalog.json');
-export const zones = read<{ zones: Zone[] }>('src/generated/shipping.json').zones;
+export const shipping = read<ShippingConfig>('src/generated/shipping.json');
+
+export interface Destination { country: string; region: string; options: ShippingOption[] }
+
+const countries = [...new Set(shipping.options.flatMap((o) => o.countries))];
+const reachable: Destination[] = countries.flatMap((country) => {
+  if (!needsRegion(shipping, country)) return [{ country, region: '', options: optionsFor(shipping, country) }];
+  const regions = [...new Set(shipping.options.filter((o) => o.countries.includes(country)).flatMap((o) => o.regions))];
+  return regions.map((region) => ({ country, region, options: optionsFor(shipping, country, region) }));
+});
+
+/** Somewhere with exactly one way to ship: nothing for the customer to choose. */
+export const simple = reachable.find((d) => !d.region && d.options.length === 1);
+/** Somewhere with several: the customer must pick. */
+export const multi = reachable.find((d) => d.options.length > 1);
+/** A country she ships to by quote only. */
+export const byQuote = shipping.byQuote[0];
+export const costOf = (option: ShippingOption, items: number) => shippingCost(option, items);
+
 
 const single = (p: Piece) => p.sizing !== 'variants' && p.sizing !== 'any';
 

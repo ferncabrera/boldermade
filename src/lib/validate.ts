@@ -9,6 +9,7 @@
  *
  * Pure: takes the content as data, returns the problems as sentences.
  */
+import { REGIONS } from './shipping-rules.ts';
 
 /** A published piece cheaper than this is far more likely a typo than a price. */
 export const MIN_PRICE_CENTS = 2000;
@@ -33,12 +34,17 @@ export interface RawPiece {
   images?: readonly { image?: string | null; alt?: string | null }[] | null;
 }
 
-export interface RawZone {
+export interface RawShippingOption {
   label?: string | null;
   countries?: readonly string[] | null;
-  rate?: number | null;
-  minDays?: number | null;
-  maxDays?: number | null;
+  regions?: readonly string[] | null;
+  perOrder?: number | null;
+  perItem?: number | null;
+}
+
+export interface RawShipping {
+  options?: readonly RawShippingOption[] | null;
+  byQuote?: readonly { countries?: readonly string[] | null; note?: string | null }[] | null;
 }
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -113,28 +119,67 @@ export function validatePieces(pieces: readonly RawPiece[], collectionSlugs: rea
   return problems;
 }
 
-export function validateShipping(zones: readonly RawZone[]): string[] {
+export function validateShipping(shipping: RawShipping): string[] {
   const problems: string[] = [];
   const say = (problem: string) => problems.push(`Shipping rates (content/settings/shipping.yaml): ${problem}`);
-  const seen = new Map<string, string>();
+  const options = shipping.options ?? [];
+  const byQuote = shipping.byQuote ?? [];
+  const isCountry = (code: string) => /^[A-Z]{2}$/.test(code);
 
-  if (!zones.length) say('there are no zones, so nobody could check out.');
+  if (!options.length) say('there are no shipping options, so nobody could check out.');
 
-  for (const zone of zones) {
-    const label = zone.label || 'a zone with no name';
-    if (!isWholeNumber(zone.rate) || zone.rate < 0) say(`"${label}" needs a price in whole cents (1500 for $15).`);
-    if (!(zone.countries ?? []).length) say(`"${label}" has no countries.`);
-    if (!isWholeNumber(zone.minDays) || !isWholeNumber(zone.maxDays) || zone.minDays < 1 || zone.minDays > zone.maxDays) {
-      say(`"${label}" needs a delivery estimate where the shortest time is not longer than the longest.`);
+  for (const option of options) {
+    const label = option.label || 'an option with no name';
+    const countries = option.countries ?? [];
+    const regions = option.regions ?? [];
+
+    if (!option.label?.trim()) say('an option has no name. The name is what the customer chooses by.');
+    if (!isWholeNumber(option.perOrder) || option.perOrder < 0) {
+      say(`"${label}" needs a price per order in whole cents (2000 for $20, 0 for free).`);
     }
-    for (const code of zone.countries ?? []) {
-      if (!/^[A-Z]{2}$/.test(code)) {
-        say(`"${label}" lists "${code}". Countries are two capital letters: CA, US, GB.`);
-      } else if (seen.has(code)) {
-        say(`${code} is in both "${seen.get(code)}" and "${label}". A country can only have one rate.`);
+    if (!isWholeNumber(option.perItem ?? 0) || (option.perItem ?? 0) < 0) {
+      say(`"${label}" needs its per-item extra in whole cents (0 for none).`);
+    }
+    if (!countries.length) say(`"${label}" has no countries.`);
+    for (const code of countries) {
+      if (!isCountry(code)) say(`"${label}" lists "${code}". Countries are two capital letters: CA, GB, AU.`);
+    }
+
+    if (regions.length) {
+      const [country] = countries;
+      const known = countries.length === 1 && country ? REGIONS[country] : undefined;
+      if (!known) {
+        say(`"${label}" is limited to certain provinces, which only works for an option covering Canada alone.`);
       } else {
-        seen.set(code, label);
+        for (const code of regions) {
+          if (!known[code]) say(`"${label}" lists the province "${code}". Use the two-letter code, e.g. ON.`);
+        }
       }
+    }
+  }
+
+  // Two options a customer could be offered together must not share a name:
+  // the name is how the choice travels from the cart to the checkout.
+  const overlaps = (a: RawShippingOption, b: RawShippingOption) => {
+    if (!(a.countries ?? []).some((c) => (b.countries ?? []).includes(c))) return false;
+    const [ra, rb] = [a.regions ?? [], b.regions ?? []];
+    return !ra.length || !rb.length || ra.some((r) => rb.includes(r));
+  };
+  options.forEach((a, i) => {
+    for (const b of options.slice(i + 1)) {
+      if (a.label && a.label === b.label && overlaps(a, b)) {
+        say(`two options are both called "${a.label}" and cover the same place. Rename one, or merge them.`);
+      }
+    }
+  });
+
+  const priced = new Set(options.flatMap((o) => o.countries ?? []));
+  for (const quote of byQuote) {
+    if (!quote.note?.trim()) say('a "by quote" entry has no note telling the customer what to do.');
+    if (!(quote.countries ?? []).length) say('a "by quote" entry has no countries.');
+    for (const code of quote.countries ?? []) {
+      if (!isCountry(code)) say(`the "by quote" list has "${code}". Countries are two capital letters.`);
+      else if (priced.has(code)) say(`${code} has a shipping option and is also "by quote". It can only be one.`);
     }
   }
   return problems;

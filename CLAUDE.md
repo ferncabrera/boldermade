@@ -21,8 +21,8 @@ put shop copy in templates.
 | Collections (e.g. a sale) | `content/collections/<slug>.yaml` |
 | Home, FAQ + About, Customs, Contact | `content/pages/*.yaml` |
 | Ring sizing, the three policies | `content/pages/sizing.mdoc`, `content/policies/*.mdoc` |
-| Shipping zones and rates | `content/settings/shipping.yaml` |
-| Logo, email, social links, announcement bar | `content/site.yaml` |
+| Shipping options, and countries shipped to by quote | `content/settings/shipping.yaml` |
+| Logo, email, social links, the notices across the top | `content/site.yaml` |
 
 The fields and their meaning are defined in `keystatic.config.ts`. Copy the
 shape of an existing file rather than inventing one.
@@ -47,6 +47,18 @@ shape of an existing file rather than inventing one.
   change, add the old one to that piece's `legacySlugs` so it redirects.
 - **Never remove an entry from `legacySlugs`.** Each is a redirect from the old
   Squarespace site.
+- **Shipping** is a list of options. Each has a `label` (what the customer
+  picks), `countries` (two-letter codes), optional `regions` (province codes,
+  Canada only), `perOrder` and `perItem` in cents, `pickup`, and an optional
+  `note`. A country under `byQuote` cannot be checked out: the cart shows its
+  `note` and sends the customer to the contact form. A country is priced or by
+  quote, never both.
+- **Notices** in `content/site.yaml` are the lines across the top of every
+  page. A link is written `[words](/contact)` or `[words](https://…)`.
+- **The returns policy has four one-line fields** (`noteOneOff`,
+  `noteMadeToOrder`, `noteSale`, `checkoutNote`) that appear on product pages
+  and on the payment page. If Samantha changes the policy, change those lines
+  to match in the same edit.
 
 ### Photos
 

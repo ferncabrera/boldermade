@@ -15,16 +15,15 @@ const warn: string[] = [];
 // Cloudflare side exists.
 const contentOnly = process.argv.includes('--content-only');
 
-// 1. Shipping rates (Q13). Working defaults are an accepted interim state, so
-//    this warns rather than blocks — but loudly, because real customers pay it.
+// 1. Shipping options. "Not final" warns rather than blocks, because what is
+//    there is still charged correctly; it is a reminder that something is missing.
 const shippingPath = join(ROOT, 'src/generated/shipping.json');
 if (existsSync(shippingPath)) {
   const shipping = JSON.parse(readFileSync(shippingPath, 'utf8'));
   if (shipping.provisional) {
     warn.push(
-      'Shipping rates are PROVISIONAL defaults, not the real Squarespace figures.\n' +
-      '      Customers will be charged these amounts. Replace them in\n' +
-      '      content/settings/shipping.yaml and set "provisional: false" before launch.'
+      'Shipping options are marked as not final (provisional: true).\n' +
+      '      The note at the top of content/settings/shipping.yaml says what is missing.'
     );
   }
 } else {

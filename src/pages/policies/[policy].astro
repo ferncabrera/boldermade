@@ -2,7 +2,7 @@
 import PageLayout from '../../layouts/PageLayout.astro';
 import Notice from '../../components/Notice.astro';
 import { getPolicy, POLICY_NAMES, type PolicyName } from '../../lib/content.ts';
-import { SHIPPING } from '../../lib/shipping.ts';
+import { REGIONS, SHIPPING, type ShippingOption } from '../../lib/shipping.ts';
 import { formatPriceShort } from '../../lib/money.ts';
 
 // getStaticPaths is hoisted out of the frontmatter, so it can only see imports.
@@ -13,6 +13,19 @@ export function getStaticPaths() {
 const name = Astro.params.policy as PolicyName;
 const policy = await getPolicy(name);
 const title = policy.seoTitle || name[0]!.toUpperCase() + name.slice(1);
+
+/* The shipping table is drawn from the same options the cart and the checkout
+   use, so the page cannot promise a rate the shop does not charge. */
+const countryName = new Intl.DisplayNames(['en'], { type: 'region' });
+const list = (names: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+const where = (o: ShippingOption) =>
+  o.regions.length
+    ? `${list(o.regions.map((r) => REGIONS[o.countries[0] ?? '']?.[r] ?? r))} only`
+    : list(o.countries.map((c) => countryName.of(c) ?? c).sort());
+const cost = (o: ShippingOption) =>
+  [o.perOrder === 0 && o.perItem === 0 ? 'Free' : formatPriceShort(o.perOrder), o.perItem ? `+ ${formatPriceShort(o.perItem)} per item` : '']
+    .filter(Boolean)
+    .join(' ');
 ---
 
 <PageLayout title={title} description={policy.seoDescription} path={`/policies/${name}`}>
@@ -25,18 +38,31 @@ const title = policy.seoTitle || name[0]!.toUpperCase() + name.slice(1);
   {name === 'shipping' && (
     <>
       {SHIPPING.provisional && (
-        <Notice tone="draft"><p>These rates are working defaults, not confirmed rates.</p></Notice>
+        <Notice tone="draft"><p>This list is still being completed. If your country is missing, get in touch.</p></Notice>
       )}
       <table class="data-table rates">
         <thead>
-          <tr><th scope="col">Destination</th><th scope="col">Cost</th><th scope="col">Estimate</th></tr>
+          <tr><th scope="col">Option</th><th scope="col">Where</th><th scope="col">Cost</th></tr>
         </thead>
         <tbody>
-          {SHIPPING.zones.map((zone) => (
+          {SHIPPING.options.map((option) => (
             <tr>
-              <td>{zone.label}</td>
-              <td>{formatPriceShort(zone.rate)}</td>
-              <td>{zone.minDays}–{zone.maxDays} business days</td>
+              <td>
+                {option.label}
+                {option.note && <small class="rates__note">{option.note}</small>}
+              </td>
+              <td>{where(option)}</td>
+              <td>{cost(option)}</td>
+            </tr>
+          ))}
+          {SHIPPING.byQuote.map((quote) => (
+            <tr>
+              <td>
+                By quote
+                <small class="rates__note">{quote.note}</small>
+              </td>
+              <td>{list(quote.countries.map((c) => countryName.of(c) ?? c))}</td>
+              <td><a href={`/contact?quote=${quote.countries[0]}`}>Ask for a quote</a></td>
             </tr>
           ))}
         </tbody>
@@ -49,5 +75,6 @@ const title = policy.seoTitle || name[0]!.toUpperCase() + name.slice(1);
 
 <style>
   .rates { margin-block: var(--s-5); }
+  .rates__note { display: block; margin-top: var(--s-1); color: var(--c-text-muted); font-size: var(--t-xs); }
   .body { margin-top: var(--s-5); }
 </style>
