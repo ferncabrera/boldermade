@@ -3,9 +3,9 @@
 A walkthrough of the whole thing on your own machine, in about 40 minutes.
 Each step says what you should see.
 
-**What has and has not been run before you.** Steps 0–5 were run exactly as
-written on 28 November 2026 and passed. Step 6 (a real Stripe test payment) has
-not been run by anyone: it needs a Stripe test key, and you would be first.
+**What has been run.** Steps 0–5 were run exactly as written on 28 November
+2026 and passed. Step 6 (a real payment in Stripe's sandbox) was run by Fern the
+same day and passed.
 
 ---
 
@@ -149,16 +149,23 @@ In `dist/`:
 
 ---
 
-## 6. Payments — not yet run by anyone
+## 6. Payments
 
-You need a Stripe account in **test mode** ([ACCOUNTS.md](ACCOUNTS.md)) and the
+**Run by Fern on 28 November 2026** against bolder's Stripe sandbox, on
+`npm run dev:worker`: checkout created (200), the webhook's signature verified
+(200), the sold-out guard refused a second purchase of a one-off (409), and the
+order email arrived through Resend. The same steps are repeated on staging once
+it is deployed.
+
+You need a key from the Stripe **sandbox** ([ACCOUNTS.md](ACCOUNTS.md)) and the
 Stripe CLI.
 
 ```bash
 cp .env.example .dev.vars
 # put your sk_test_… key in STRIPE_SECRET_KEY
 
-stripe listen --forward-to localhost:8787/api/webhook
+stripe listen --api-key "$(grep '^STRIPE_SECRET_KEY=' .dev.vars | cut -d= -f2-)" \
+  --events checkout.session.completed --forward-to localhost:8787/api/webhook
 # copy the whsec_… it prints into STRIPE_WEBHOOK_SECRET in .dev.vars
 
 npm run dev:worker
@@ -179,9 +186,7 @@ npm run dev:worker
 To reset: delete `.wrangler/state/` (your local sold flags).
 
 If step 1 fails with "Could not start checkout", the terminal running
-`dev:worker` shows Stripe's actual complaint — send it to me. The parameters
-are built from Stripe's documentation and unit-tested, but they have never
-been accepted by Stripe itself.
+`dev:worker` shows Stripe's actual complaint.
 
 With `RESEND_API_KEY` and `ORDER_NOTIFY_EMAIL` also set, step 2 sends the order
 email, and the forms on `/custom-work` and `/about` deliver.

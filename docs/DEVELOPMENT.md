@@ -35,10 +35,13 @@ Both read secrets from **`.dev.vars`** (git-ignored). Copy `.env.example` to
 | Forms and order emails | "The form is not connected yet." | `RESEND_API_KEY`, `ORDER_NOTIFY_EMAIL` |
 | Spam check on forms | Skipped | `PUBLIC_TURNSTILE_SITE_KEY` (in `.env`), `TURNSTILE_SECRET_KEY` |
 
-To receive Stripe webhooks locally:
+To receive Stripe webhooks locally. The key is passed explicitly because the
+Stripe CLI remembers several accounts and will otherwise listen on whichever it
+last used; it also needs to be told which events to forward:
 
 ```bash
-stripe listen --forward-to localhost:8787/api/webhook
+stripe listen --api-key "$(grep '^STRIPE_SECRET_KEY=' .dev.vars | cut -d= -f2-)" \
+  --events checkout.session.completed --forward-to localhost:8787/api/webhook
 # prints a signing secret (whsec_…) — put it in .dev.vars and restart
 ```
 

@@ -13,13 +13,15 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 | Site, editor, checkout, forms, tests | ✅ built; 36 unit + 73 browser tests pass locally |
 | Publish workflow (`.github/workflows/publish.yml`) | ✅ written; **has not run yet** — it starts when this branch reaches `main` or a pull request is opened |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
-| KV namespace `SOLD` (staging) | ❌ create it — step 2 below |
-| Domain on Cloudflare | ❌ nameservers still at Squarespace ([ACCOUNTS.md](ACCOUNTS.md)) |
-| Stripe, Resend, editor GitHub App | ❌ not created |
-| Worker | ❌ never deployed |
+| KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
+| Domain on Cloudflare | ✅ nameservers moved 28 Nov; records still point at Squarespace ([ACCOUNTS.md](ACCOUNTS.md)) |
+| Deploy secrets in GitHub | ✅ `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| Cloudflare Access on `staging.boldermade.ca` | ✅ created ahead of the hostname |
+| Stripe (sandbox), Resend | ✅ working locally: checkout, webhook, sold-out guard and order email verified by Fern |
+| Worker | ❌ never deployed — happens on the first push to `main` |
 
-Nothing here has been exercised against real Cloudflare or real Stripe. Every
-step below that touches them is written from documentation and a local dry run
+Stripe has been exercised for real, locally. Cloudflare has not: every step
+below that touches it is written from documentation and a local dry run
 (`wrangler deploy --dry-run --env staging` succeeds), not from having done it.
 
 ---
@@ -74,29 +76,22 @@ Do these once, in order. The domain must already be active on Cloudflare.
 once Samantha uploads from her phone — original photos with their location data
 are readable by anyone. Nothing else in this guide changes when it is private.
 
-**1. Repository secrets.** Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+**1. Repository secrets.** ✅ Done.
 
-**2. Staging's own sold-out store.**
-
-```bash
-npx wrangler kv namespace create SOLD --env staging
-```
-
-Paste the id it prints over `PLACEHOLDER_STAGING_KV_ID` in `wrangler.toml` and
-commit. Preflight refuses a staging deploy while the placeholder is there.
+**2. Staging's own sold-out store.** ✅ Done; the id is in `wrangler.toml`.
 
 **3. Merge to `main`.** The workflow deploys `boldermade-staging` and attaches
 `staging.boldermade.ca` (the route is in `wrangler.toml`; Cloudflare creates the
 DNS record and certificate).
 
-**4. Put Cloudflare Access in front of it** — next section. Do this
-straight away; until you do, the staging site is reachable by anyone who has
-the address (though it is marked un-indexable).
+**4. Cloudflare Access.** ✅ Already in place (application "bolder staging"),
+so the first deploy is protected from its first second. Confirm it: open
+`staging.boldermade.ca` in a private window and you should get the login page.
 
-**5. Give the staging Worker its secrets** — see [Secrets](#secrets). Use
-Stripe **test** keys.
+**5. Give the staging Worker its secrets** — see [Secrets](#secrets). Use the
+Stripe **sandbox** key.
 
-**6. Point a Stripe test-mode webhook at it:**
+**6. Point a webhook in the Stripe sandbox at it:**
 `https://staging.boldermade.ca/api/webhook`, event `checkout.session.completed`.
 Access must let Stripe through: add a second Access application for the path
 `staging.boldermade.ca/api/webhook` with a **Bypass** policy for everyone. The
@@ -265,7 +260,9 @@ the holiday season; a quiet weekday morning.
 
 - [ ] `npm run sync` — bring the repo level with Squarespace one last time; from here she edits only in the new editor
 - [ ] `npm run preflight` shows no warnings you have not accepted
-- [ ] Uncomment the two production `[[routes]]` in `wrangler.toml`
+- [ ] In Cloudflare DNS: delete the `HTTPS` record on `@` (it hints Squarespace's addresses), and replace the four Squarespace `A` records on `@` with one proxied placeholder (`A @ 192.0.2.1`, orange cloud). Delete the `www` CNAME; the Worker's custom domain creates its own record
+- [ ] Add a Redirect Rule: hostname equals `boldermade.ca` → `https://www.boldermade.ca` + the path, 301, preserve query string
+- [ ] Uncomment the production `[[routes]]` block in `wrangler.toml`
 - [ ] Set `DEPLOY_TARGET` to `production`; push
 - [ ] `npm run verify:redirects -- https://www.boldermade.ca`
 - [ ] Buy the cheapest piece with a real card; watch it go Sold; refund it; put the stock back
@@ -281,8 +278,16 @@ the holiday season; a quiet weekday morning.
 
 ### Rollback
 
-Comment the production routes out again and deploy, or remove the two custom
-domains from the Worker in the Cloudflare dashboard, and restore the DNS records
-that pointed at Squarespace (they are listed in [ACCOUNTS.md](ACCOUNTS.md)).
-Squarespace answers again as soon as DNS does. Orders taken in between are in
+Remove the custom domain from the Worker in the Cloudflare dashboard, switch
+the Redirect Rule off, and put back the Squarespace records, all DNS-only:
+
+```
+A      @    198.185.159.144, 198.185.159.145, 198.49.23.144, 198.49.23.145
+CNAME  www  ext-sq.squarespace.com
+HTTPS  @    1 . alpn="h2,http/1.1" ipv4hint=<the four addresses above>
+```
+
+Squarespace answers again as soon as DNS does. (Going all the way back to
+Squarespace's nameservers is also possible but slower, and should not be
+needed.) Orders taken in between are in
 Stripe and are unaffected.

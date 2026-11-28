@@ -100,9 +100,9 @@ and it fixes this whether photos live in git or not.
 Stated plainly, because the September plan was too confident about things it
 had not run:
 
-1. **Stripe has never accepted these parameters.** They are built from the API
-   reference and unit-tested for shape, not for acceptance. The first real test
-   payment ([VALIDATION.md](VALIDATION.md) §6) may surface a rejected field.
+1. ~~Stripe has never accepted these parameters.~~ **Closed 28 November.** Fern
+   ran checkout, the webhook, the sold-out guard and the order email against
+   bolder's Stripe sandbox and Resend, locally. Still to repeat on staging.
 2. **The publish workflow has never run on GitHub.** Each command in it passes
    locally; the YAML, the runner and the push-back step have not been exercised.
 3. **The editor's GitHub login on Workers** has never run. Local mode has.

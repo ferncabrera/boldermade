@@ -48,7 +48,7 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 # ─────────────────────────────────────────────────────────────────────────────
 # Production address
 #
-# Deliberately switched off. Uncommenting these two routes is the cutover: it
+# Deliberately switched off. Uncommenting this route is the cutover: it
 # is the moment boldermade.ca stops being served by Squarespace. Do it only
 # from the checklist in docs/DEPLOY.md.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -56,9 +56,8 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 # pattern = "www.boldermade.ca"
 # custom_domain = true
 #
-# [[routes]]
-# pattern = "boldermade.ca"
-# custom_domain = true
+# Only `www` is attached. The bare domain is sent to it by a Cloudflare
+# Redirect Rule (docs/DEPLOY.md), so the shop is never served at two addresses.
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -80,8 +79,8 @@ custom_domain = true
 
 [[env.staging.kv_namespaces]]
 binding = "SOLD"
-# Create once with: npx wrangler kv namespace create SOLD --env staging
-id = "PLACEHOLDER_STAGING_KV_ID"
+# Namespace "staging-SOLD", created 2026-11-28.
+id = "4e608c6c24f4490abbe27616435b9a48"
 
 [[env.staging.ratelimits]]
 name = "CONTACT_LIMITER"

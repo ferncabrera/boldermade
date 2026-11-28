@@ -8,17 +8,43 @@ anything from the repo, and neither changes what customers see.
 
 ---
 
+## Status — 28 November 2026
+
+Everything on this page that can be done before a deploy is done.
+
+| | State |
+|---|---|
+| DNS | `boldermade.ca` is served by Cloudflare (nameservers `joan` and `titan.ns.cloudflare.com`). Records copied exactly from Squarespace, all DNS-only; the shop is unaffected. DNSSEC off |
+| Rollback for DNS | Squarespace's own nameservers, `ns-cloud-b1`…`b4.googledomains.com`. Leave the "Squarespace Defaults" DNS preset alone and keep the domain locked; ignore the transfer-code email |
+| Stripe | bolder has **its own account** under Samantha's login (her older account is for unrelated work): activated, bank linked, CAD, receipts on, statement descriptor `BOLDERMADE`. Testing uses the sandbox "Bolder Sandbox". Live keys are not in use anywhere |
+| Resend | `boldermade.ca` verified for sending (DKIM, SPF, DMARC) |
+| Deploys | `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are repository secrets |
+| Staging | Cloudflare Access application "bolder staging" already guards `staging.boldermade.ca`; KV namespace created and in `wrangler.toml` |
+| Search | Google Search Console domain property verified under Samantha's Google account, sitemap submitted; Bing imported |
+
+Still open, in order: the first staging deploy, then staging secrets and a
+sandbox webhook endpoint ([DEPLOY.md](DEPLOY.md)); Stripe branding and whether
+Samantha's home address and phone stay customer-facing in Stripe's public
+details (hers to decide); live keys on cutover day.
+
+The rest of this page is the runbook as it was followed, with corrections from
+doing it.
+
+---
+
 ## Track 1 — Stripe
 
-Test mode works the moment the account exists, so local validation does not
-have to wait for Stripe to verify anyone.
+Stripe's dashboard no longer has a "test mode" toggle; testing happens in a
+**sandbox** inside the account (here, "Bolder Sandbox"), which has its own keys.
+A sandbox works the moment the account exists, so local validation does not have
+to wait for Stripe to verify anyone.
 
 ### Today (10 minutes)
 
 1. Create the account at stripe.com. **Country: Canada.** Use the email Samantha
    will keep long-term — the account is hers, and payouts go to her bank.
-2. Stay in **test mode** (toggle, top right).
-3. Developers → API keys → reveal the **Secret key** (`sk_test_…`).
+2. Open or create a **sandbox** (account switcher, top left).
+3. In the sandbox: Developers → API keys → reveal the **Secret key** (`sk_test_…`).
 4. On your machine, in the repo root, create `.dev.vars` (already gitignored):
 
    ```
@@ -26,9 +52,18 @@ have to wait for Stripe to verify anyone.
    ORDER_NOTIFY_EMAIL=you@example.com
    ```
 
-5. Install the Stripe CLI and run `stripe login`. Later,
-   `stripe listen --forward-to localhost:8787/api/webhook` prints a `whsec_…`
-   value — add it to `.dev.vars` as `STRIPE_WEBHOOK_SECRET`.
+5. Install the Stripe CLI and run `stripe login`. Then run this from the repo
+   root; it prints a `whsec_…` value to add to `.dev.vars` as
+   `STRIPE_WEBHOOK_SECRET`:
+
+   ```bash
+   stripe listen --api-key "$(grep '^STRIPE_SECRET_KEY=' .dev.vars | cut -d= -f2-)" \
+     --events checkout.session.completed --forward-to localhost:8787/api/webhook
+   ```
+
+   The key is passed explicitly because the CLI remembers every account you
+   have logged into and can silently listen on the wrong one, and current
+   versions refuse to run without `--events`.
 
 That is everything local validation needs.
 
@@ -135,11 +170,11 @@ The publish workflow is written and waiting for these two values
 
 ---
 
-## What I am not sure of
+## What turned out differently
 
-- Whether Squarespace lets a `.ca` domain it registered use custom nameservers.
-  It does for other TLDs; I could not confirm `.ca` specifically. If the option
-  is missing, stop and tell me — the fallback is transferring the registration
-  out first, which Cloudflare Registrar has supported for `.ca` since 2025
-  (rolling out per account).
-- The exact records Squarespace lists for this domain. Hence step 2.
+- Squarespace does allow custom nameservers for this `.ca` domain. No registrar
+  transfer was needed. The domain renews 2027-10-31.
+- Cloudflare's DNS import missed one record: an `HTTPS` record on `@` that
+  hints Squarespace's addresses. It was added by hand. **It must be removed on
+  cutover day**, or browsers that honour it will keep going to Squarespace.
+- There was no MX or SPF record to preserve.

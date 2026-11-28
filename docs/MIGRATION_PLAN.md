@@ -770,7 +770,7 @@ change. If anything was recently changed, the transfer may be blocked for up to
 | # | Step | Notes |
 |---|---|---|
 | 1 | Confirm domain transfer complete | §13.1 |
-| 2 | Add zone to Cloudflare, replicate DNS | No MX to preserve — Gmail is personal |
+| 2 | Add zone to Cloudflare, replicate DNS | **Done 2026-11-28.** No MX to preserve — Gmail is personal. Cloudflare's import missed the `HTTPS` record on `@`; it was added by hand and must be removed at step 5 |
 | 3 | Lower TTLs to 300s | ≥24h ahead |
 | 4 | Verify staging against production Stripe | Test mode off |
 | 5 | Point apex + `www` at the Worker | `www` canonical, apex 301s |
