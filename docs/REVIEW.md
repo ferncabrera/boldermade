@@ -10,6 +10,73 @@ confidence than the evidence supported.
 
 ---
 
+## 0. What became of this review — 28 November 2026
+
+Everything below this section is the review as written on the 27th, kept as a
+record. This section is the outcome. "Done" means built and covered by a test
+that runs on every publish; "wired" means the code is complete and tested
+locally but waits on an account that does not exist yet.
+
+### Decisions
+
+| | Decided | Outcome |
+|---|---|---|
+| **D-A** Photos | A1 — in the repository | Done. R2, the `/img` route and the upload scripts are deleted. Uploads are shrunk and stripped of location data by the publish workflow; originals are not deployed |
+| **D-B** Shipping | B1 — destination chosen in the cart | Done. One rate per session, address restricted to that zone |
+| **D-C** Publishing | C1 — GitHub Actions | Written, not yet run: it starts when the branch reaches `main` or a pull request opens |
+| **D-D** Staging | `staging.boldermade.ca`, separate Worker | Configured in `wrangler.toml`; waits on DNS and one `wrangler kv namespace create` |
+
+### Findings
+
+| | Finding | Outcome |
+|---|---|---|
+| P0-1 | Samantha cannot upload photos | **Done.** Verified by uploading through the editor UI, for a piece and for a page |
+| P0-2 | Nothing publishes an edit | **Wired.** `.github/workflows/publish.yml` |
+| P0-3 | Page copy is not in the CMS | **Done.** Home, FAQ + About, Customs, Contact, Sizing, three policies, logo, footer, announcement bar |
+| P0-4 | Shipping not tied to destination | **Done.** `src/lib/checkout.ts`, 21 unit tests, browser test per zone |
+| P1-1 | Images and videos only on Squarespace | **Images done** (page photos and logo are in `src/assets`). **Videos still open** — the three FAQ-page videos are not on the new site; I need the original files from Samantha |
+| P1-2 | A sale does not update the site | **Wired.** KV flag at once, then a one-line stock commit that triggers a rebuild. Needs `GITHUB_TOKEN` on the production Worker |
+| P1-3 | Staging and production share a Worker | **Done.** `[env.staging]`, own KV, no `GITHUB_REPO` |
+| P1-4 | No inspiration upload; no abuse control | **Done.** Browser-side shrink to JPEG, email attachment, nothing stored. Rate limit (tested), honeypot (tested), Turnstile (wired, needs keys) |
+| P1-5 | Stale data; destructive importer | **Done.** `npm run sync` reads the live shop, reports, and applies with `--write`, keeping repo-owned fields. Two new pieces, sale prices and stock brought in on the 27th |
+| P1-6 | Old dependencies, no tests | **Tests done** (36 unit, 73 browser). **Upgrade still open** — deliberately left until the tests existed to catch a regression |
+| P1-7 | No way to measure the outcome | **Wired.** Optional Cloudflare Web Analytics and Search Console tags. The Search Console property itself is still yours to create, and it should happen before cutover, not after |
+| P1-8 | Copy Samantha has not seen | **Open.** Policies and sizing carry a "Still a draft" tick box she controls; preflight lists them until she unticks it |
+| P1-9 | Nothing has run on real infrastructure | **Still true**, and now the main risk. See below |
+| P2 | Hardening items | Webhook is idempotent against Stripe's retries; stock edits are byte-preserving; the Worker bundle and original photos are provably not served (tested); hashed assets are cached immutably |
+
+### What is still unproven
+
+Stated plainly, because the September plan was too confident about things it
+had not run:
+
+1. **Stripe has never accepted these parameters.** They are built from the API
+   reference and unit-tested for shape, not for acceptance. The first real test
+   payment ([VALIDATION.md](VALIDATION.md) §6) may surface a rejected field.
+2. **The publish workflow has never run on GitHub.** Each command in it passes
+   locally; the YAML, the runner and the push-back step have not been exercised.
+3. **The editor's GitHub login on Workers** has never run. Local mode has.
+4. **Nothing has been deployed to Cloudflare.** `wrangler deploy --dry-run`
+   passes for both environments; custom domains, Access and the rate-limit
+   binding in production have not been seen working.
+5. **The stock commit from a deployed Worker** to GitHub has not run. The file
+   edit is unit-tested; the two API calls around it are not.
+
+None of these can be closed without the accounts in [ACCOUNTS.md](ACCOUNTS.md).
+All of them can be closed on staging, with test keys, before anything public
+changes.
+
+### Still needed from you or Samantha
+
+- Stripe account (hers) and a test key; Cloudflare zone; Resend; the editor's GitHub App
+- Real shipping zones and rates
+- Lead time for made-to-order rings
+- Sign-off on policies and sizing
+- The three FAQ videos, if she wants them on the new site
+- The Squarespace plan and price — the business case in the plan still rests on an unchecked "≈ CAD $40/month"
+
+---
+
 ## 1. Verdict
 
 The architecture is sound and worth keeping: a static Astro storefront,

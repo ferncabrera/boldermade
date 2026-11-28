@@ -1,160 +1,283 @@
 # Deploying
 
-For Fern. Samantha never needs this — see [EDITING.md](EDITING.md).
+For Fern. Samantha never needs this — her guide is [EDITING.md](EDITING.md).
+Account creation (Stripe, Cloudflare DNS) is walked through in
+[ACCOUNTS.md](ACCOUNTS.md); this page is about what happens after.
 
 ---
 
-## Current state
+## Where things stand
 
-| Resource | Status |
+| | Status |
 |---|---|
-| R2 bucket `boldermade-images` | ✅ created, 57 objects uploaded |
-| KV namespace `SOLD` | ✅ `2a050794a499463d95f1d5674f940242`, bound in `wrangler.toml` |
-| Stripe account | ❌ not created — blocks checkout |
-| Resend account | ❌ not created — blocks order + contact emails |
-| Keystatic GitHub App | ❌ not created — blocks Samantha's login |
+| Site, editor, checkout, forms, tests | ✅ built; 36 unit + 73 browser tests pass locally |
+| Publish workflow (`.github/workflows/publish.yml`) | ✅ written; **has not run yet** — it starts when this branch reaches `main` or a pull request is opened |
+| KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
+| KV namespace `SOLD` (staging) | ❌ create it — step 2 below |
+| Domain on Cloudflare | ❌ nameservers still at Squarespace ([ACCOUNTS.md](ACCOUNTS.md)) |
+| Stripe, Resend, editor GitHub App | ❌ not created |
 | Worker | ❌ never deployed |
-| Domain | ❌ still at Squarespace |
 
-`npm run preflight` passes. **A deploy today would not be reachable**: no
-domain is on Cloudflare and `workers_dev` is off, so the Worker would have no
-URL. Moving the domain's nameservers to Cloudflare comes first — it does not
-require moving the site or the registrar. See REVIEW.md §7.
+Nothing here has been exercised against real Cloudflare or real Stripe. Every
+step below that touches them is written from documentation and a local dry run
+(`wrangler deploy --dry-run --env staging` succeeds), not from having done it.
+
+---
+
+## How publishing works
+
+A push to `main` — which is what a Save in the editor is — runs the workflow:
+
+1. shrink any oversized new photos and commit them back
+2. typecheck, unit tests
+3. build
+4. browser tests against the built site on the real Workers runtime
+5. preflight
+6. deploy
+
+If any step fails, nothing is deployed and the site stays as it was. GitHub
+emails whoever pushed. Pull requests run steps 2–5 and never deploy.
+
+**Where `main` deploys** is one repository variable, `DEPLOY_TARGET`
+(GitHub → Settings → Secrets and variables → Actions → Variables):
+
+| `DEPLOY_TARGET` | Deploys to | Build |
+|---|---|---|
+| unset, or `staging` | Worker `boldermade-staging` → `staging.boldermade.ca` | un-indexable |
+| `production` | Worker `boldermade` → the live shop | indexable |
+
+Before cutover it stays unset. Setting it to `production` is part of cutover.
+
+### What the workflow needs
+
+| Kind | Name | For |
+|---|---|---|
+| Secret | `CLOUDFLARE_API_TOKEN` | deploying (template "Edit Cloudflare Workers") |
+| Secret | `CLOUDFLARE_ACCOUNT_ID` | deploying |
+| Variable | `DEPLOY_TARGET` | see above |
+| Variable | `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` | the editor's login |
+| Variable, optional | `PUBLIC_TURNSTILE_SITE_KEY` | spam check on the forms |
+| Variable, optional | `PUBLIC_CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics (production builds only) |
+| Variable, optional | `PUBLIC_GSC_VERIFICATION` | Search Console, if you verify by meta tag rather than DNS |
+
+Without the two secrets the workflow still runs every check and skips the
+deploy with a notice.
+
+---
+
+## First deploy to staging
+
+Do these once, in order. The domain must already be active on Cloudflare.
+
+**1. Repository secrets.** Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+**2. Staging's own sold-out store.**
+
+```bash
+npx wrangler kv namespace create SOLD --env staging
+```
+
+Paste the id it prints over `PLACEHOLDER_STAGING_KV_ID` in `wrangler.toml` and
+commit. Preflight refuses a staging deploy while the placeholder is there.
+
+**3. Merge to `main`.** The workflow deploys `boldermade-staging` and attaches
+`staging.boldermade.ca` (the route is in `wrangler.toml`; Cloudflare creates the
+DNS record and certificate).
+
+**4. Put Cloudflare Access in front of it** — next section. Do this
+straight away; until you do, the staging site is reachable by anyone who has
+the address (though it is marked un-indexable).
+
+**5. Give the staging Worker its secrets** — see [Secrets](#secrets). Use
+Stripe **test** keys.
+
+**6. Point a Stripe test-mode webhook at it:**
+`https://staging.boldermade.ca/api/webhook`, event `checkout.session.completed`.
+Access must let Stripe through: add a second Access application for the path
+`staging.boldermade.ca/api/webhook` with a **Bypass** policy for everyone. The
+endpoint verifies Stripe's signature itself.
+
+**7. Run [VALIDATION.md](VALIDATION.md) §6 against staging**, then send
+Samantha the link.
+
+To deploy by hand instead of through the workflow:
+
+```bash
+npm run deploy:staging     # build (noindex) → preflight → wrangler deploy --env staging
+```
 
 ---
 
 ## Keeping staging private
 
-A publicly reachable staging copy is a duplicate of the real site waiting to be
-indexed, and the shop is not meant to be browsable before launch. Three layers,
-in order of how much they actually protect you:
+A reachable copy of the shop is a duplicate waiting to be indexed, and the
+shop is not meant to be browsable before launch. Three layers:
 
-### 1. There is no public URL (already done)
+**1. No accidental address.** `workers_dev = false` for both Workers, so
+deploying never creates a `*.workers.dev` URL. The only way in is the route.
 
-`wrangler.toml` sets `workers_dev = false`, so deploying does **not** create a
-`boldermade.<subdomain>.workers.dev` address. Nothing is reachable until you
-attach a route or custom domain yourself. This is the layer that matters — the
-other two are for when you deliberately expose something.
+**2. Cloudflare Access on `staging.boldermade.ca`.** This is the one that keeps
+people out.
 
-### 2. Cloudflare Access on whatever you do expose
+1. Cloudflare dashboard → Zero Trust → Access → Applications → Add.
+2. Self-hosted, domain `staging.boldermade.ca`.
+3. Policy: Allow, rule *Emails* → yours and Samantha's.
+4. Identity: One-time PIN — she gets a code by email, no account needed.
 
-When you need a link to send Samantha, attach a custom domain
-(`staging.boldermade.ca`) and put Zero Trust in front of it:
+Free for up to 50 users. Everyone else, crawlers included, sees a login page.
 
-1. Cloudflare dashboard → **Zero Trust** → **Access** → **Applications** → Add.
-2. Type **Self-hosted**, domain `staging.boldermade.ca`.
-3. Policy: **Allow**, rule `Emails` → your address and Samantha's.
-4. Identity: **One-time PIN** is enough — she gets a code by email, no account.
+**3. The staging build marks itself un-indexable**: `robots.txt` disallows
+everything, every response carries `X-Robots-Tag: noindex`, every page has the
+meta tag, and analytics is left out. This is the backstop for a misconfigured
+Access policy; it does not stop a person with the link.
 
-Free for up to 50 users. Anyone without a matching email gets a login wall, not
-the site. Crawlers see the login wall too.
-
-### 3. Build staging with `NOINDEX=1`
-
-```bash
-npm run deploy:staging
-```
-
-This is belt-and-braces for a misconfigured Access policy. It produces:
-
-- `robots.txt` → `Disallow: /`
-- `X-Robots-Tag: noindex, nofollow` on every response
-- `<meta name="robots" content="noindex, nofollow">` on every page
-
-`npm run preflight` **fails** if `dist/` and the target environment disagree in
-either direction — a staging build deployed to production would de-index the real
-site, and a production build deployed to staging would leak it. Both are caught.
-
-> Layer 3 stops indexing. It does **not** stop a person with the URL from
-> browsing the shop. Only Access does that.
-
-### What not to rely on
-
-`robots.txt` alone is a request, not a control. Pages blocked by it can still be
-indexed if something links to them, and it does nothing to stop a human reading
-the page. Never treat it as privacy.
-
----
-
-## First deploy
-
-```bash
-npm run deploy:staging    # un-indexable staging build
-npm run deploy            # production
-```
-
-> ⚠️ **Both commands currently publish to the same Worker.** Once the site is
-> live, `deploy:staging` would replace it with a build that tells Google not to
-> index anything. Do not use `deploy:staging` after launch until staging has its
-> own Worker (`[env.staging]` in `wrangler.toml`). Tracked as REVIEW P1-3.
+Preflight fails if the build and the target disagree in either direction — an
+un-indexable build headed for production would de-index the shop, and an
+indexable build headed for staging would leak it.
 
 ---
 
 ## Secrets
 
-None are in the repo. Set each with `wrangler secret put <NAME>`.
+None are in the repository. Each Worker has its own; set them with
 
-| Secret | Needed for | Where it comes from |
-|---|---|---|
-| `STRIPE_SECRET_KEY` | checkout | Stripe → Developers → API keys |
-| `STRIPE_WEBHOOK_SECRET` | marking items sold, order emails | Stripe → Webhooks, after adding the endpoint |
-| `RESEND_API_KEY` | order + contact emails | Resend → API keys |
-| `ORDER_NOTIFY_EMAIL` | where orders go | `boldermade@gmail.com` |
-| `KEYSTATIC_SECRET` | CMS session signing | `openssl rand -hex 32` |
-| `KEYSTATIC_GITHUB_CLIENT_ID` | CMS login | GitHub App |
-| `KEYSTATIC_GITHUB_CLIENT_SECRET` | CMS login | GitHub App |
+```bash
+npx wrangler secret put <NAME> --env staging     # staging
+npx wrangler secret put <NAME> --env=""          # production
+```
 
-One more is needed **at build time**, not as a Worker secret:
-`PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` — the GitHub App's slug.
+| Secret | Staging | Production | Comes from |
+|---|---|---|---|
+| `STRIPE_SECRET_KEY` | test key | live key | Stripe → Developers → API keys |
+| `STRIPE_WEBHOOK_SECRET` | test endpoint's | live endpoint's | Stripe → Webhooks → the endpoint |
+| `RESEND_API_KEY` | ✓ | ✓ | Resend → API keys |
+| `ORDER_NOTIFY_EMAIL` | your address | Samantha's | — |
+| `KEYSTATIC_SECRET` | ✓ | ✓ | `openssl rand -hex 32` (a different one each) |
+| `KEYSTATIC_GITHUB_CLIENT_ID` | ✓ | ✓ | the GitHub App |
+| `KEYSTATIC_GITHUB_CLIENT_SECRET` | ✓ | ✓ | the GitHub App |
+| `TURNSTILE_SECRET_KEY` | optional | recommended | Cloudflare → Turnstile |
+| `GITHUB_TOKEN` | **never** | ✓ | see below |
+
+### `GITHUB_TOKEN` — how a sale marks the piece sold
+
+When an order is paid, the webhook flags the piece in KV at once (nobody else
+can buy it), then commits `stock: "0"` to that piece's file. The commit triggers
+a publish, and a few minutes later the page says Sold with no one having
+touched it.
+
+- Create a **fine-grained personal access token**: only this repository,
+  permission *Contents: Read and write*, nothing else.
+- Fine-grained tokens expire (a year at most). When it lapses nothing breaks:
+  the KV flag still blocks a second sale, and the order email tells Samantha to
+  set the stock to 0 herself. Put the renewal in your calendar anyway.
+- Staging must not have it. As a second guard, the staging Worker has no
+  `GITHUB_REPO` variable, and the webhook does nothing without one.
+- If `main` is ever protected, allow this token's account to push, or the
+  commit is refused and the email says so.
+
+To make a piece buyable again after a flag was set by mistake:
+
+```bash
+npx wrangler kv key list --binding SOLD --env="" --remote
+npx wrangler kv key delete "<slug>:<size>" --binding SOLD --env="" --remote
+```
+
+Flags set after a successful stock commit expire by themselves after a day.
 
 ---
 
 ## Stripe
 
-1. Create the account **in Samantha's name** — Stripe requires the legal business
-   owner, and payouts go to her bank. Identity and bank verification take days.
-2. Set the account currency to **CAD**.
-3. Add a webhook endpoint: `https://<your-domain>/api/webhook`, event
-   `checkout.session.completed`. Copy the signing secret.
-4. Test in test mode first. `scripts/preflight.ts` does not check this — put a
-   real card through and refund it before launch.
+Account creation is in [ACCOUNTS.md](ACCOUNTS.md). On the technical side:
+
+- The site creates Checkout Sessions with inline prices. **No products, prices
+  or shipping rates need to exist in the Stripe dashboard.**
+- One webhook endpoint per environment, event `checkout.session.completed`.
+- Turn on **customer email receipts** (Settings → Emails). The site emails
+  Samantha; Stripe emails the customer.
+- Shipping: the customer picks the destination in the cart. Stripe is given
+  that zone's one rate and will only accept an address in that zone's
+  countries. A country that is in no zone cannot check out — add it under
+  Shop → Shipping rates.
+- No tax is collected, as on Squarespace today. If that changes, it is a
+  Stripe Tax setting plus one line in `src/lib/checkout.ts`.
 
 ---
 
-## Resend
+## Resend (email)
 
-1. Verify the domain `boldermade.ca` (SPF + DKIM records).
-2. Because the domain still lives at Squarespace, those DNS records have to go in
-   wherever DNS is served from at the time. Easiest after the nameserver move.
+1. Add the domain `boldermade.ca` in Resend and create the DNS records it
+   lists (SPF, DKIM) in Cloudflare. They do not conflict with her Gmail.
+2. `MAIL_FROM` in `wrangler.toml` is `orders@boldermade.ca`; it only has to be
+   on the verified domain, the mailbox need not exist.
+3. Emails go to `ORDER_NOTIFY_EMAIL`. Replies to a form email go to the
+   customer who wrote it.
 
----
-
-## Keystatic login
-
-1. GitHub → Settings → Developer settings → **GitHub Apps** → New.
-2. Callback URL: `https://<your-domain>/api/keystatic/github/oauth/callback`
-3. Permissions: **Contents: Read & write**, **Pull requests: Read & write**.
-4. Install it on `ferncabrera/boldermade`.
-5. Add Samantha as a repo collaborator, then set the two secrets above.
+Order emails are a convenience on top of Stripe's own notifications, which she
+should also switch on. If Resend is down, the sale and the stock update still
+happen.
 
 ---
 
-## Changing image keys
+## The editor's login
 
-Image keys are content-addressed and served `immutable` with a one-year cache. If
-a photo is ever *replaced*, give it a **new key** rather than overwriting the
-object — otherwise browsers and the edge will serve the old bytes for a year.
+In production the editor signs in through a GitHub App.
+
+1. GitHub → Settings → Developer settings → GitHub Apps → New.
+2. Callback URLs — add both:
+   `https://staging.boldermade.ca/api/keystatic/github/oauth/callback`
+   `https://www.boldermade.ca/api/keystatic/github/oauth/callback`
+3. Permissions: Contents *Read & write*, Pull requests *Read & write*.
+   Tick "Expire user authorization tokens".
+4. Install it on `ferncabrera/boldermade` only.
+5. Set the three `KEYSTATIC_*` secrets on each Worker and the
+   `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` repository variable, then publish.
+6. Samantha needs a GitHub account with write access to the repository.
+
+> **Not yet verified:** Keystatic's GitHub mode on Cloudflare Workers has not
+> been run here — it needs the App to exist. If login fails on staging, that is
+> the first place to look. Local mode (`npm run dev`) is fully exercised.
 
 ---
 
-## Launch checklist
+## Cutover checklist
 
-Beyond the migration plan's §13 cutover sequence:
+The full reasoning is in [MIGRATION_PLAN.md](MIGRATION_PLAN.md) §13. Not during
+the holiday season; a quiet weekday morning.
 
-- [ ] Replace provisional shipping rates in Keystatic, untick "provisional"
-- [ ] Sign off the three policy pages and remove their draft banners
-- [ ] Real card transaction end to end, then refund it
-- [ ] `node --experimental-strip-types scripts/verify-redirects.ts https://<domain>`
-- [ ] Confirm `/keystatic` loads and Samantha can save a change
-- [ ] Confirm an order email actually arrives
-- [ ] Set up Google Search Console — still not done, still the top SEO item
+**The week before**
+
+- [ ] Stripe account activated in Samantha's name; a live payment and refund done by hand
+- [ ] Real shipping rates entered; "provisional" unticked
+- [ ] Policies and sizing page signed off; "Still a draft" unticked on each
+- [ ] Lead time filled in on made-to-order rings
+- [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`)
+- [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
+- [ ] Search Console property verified by DNS; current rankings exported as a baseline
+- [ ] Samantha has saved a change on staging and watched it appear
+
+**On the day**
+
+- [ ] `npm run sync` — bring the repo level with Squarespace one last time; from here she edits only in the new editor
+- [ ] `npm run preflight` shows no warnings you have not accepted
+- [ ] Uncomment the two production `[[routes]]` in `wrangler.toml`
+- [ ] Set `DEPLOY_TARGET` to `production`; push
+- [ ] `npm run verify:redirects -- https://www.boldermade.ca`
+- [ ] Buy the cheapest piece with a real card; watch it go Sold; refund it; put the stock back
+- [ ] Submit the custom-request form; confirm the email arrives
+- [ ] Submit `https://www.boldermade.ca/sitemap-index.xml` in Search Console
+- [ ] Take the Squarespace site private (do not cancel it yet)
+
+**After**
+
+- [ ] Watch Search Console coverage and 404s daily for two weeks
+- [ ] Keep Squarespace paid for one more cycle as the rollback
+- [ ] Export Squarespace orders for her records before cancelling — never into this repository
+
+### Rollback
+
+Comment the production routes out again and deploy, or remove the two custom
+domains from the Worker in the Cloudflare dashboard, and restore the DNS records
+that pointed at Squarespace (they are listed in [ACCOUNTS.md](ACCOUNTS.md)).
+Squarespace answers again as soon as DNS does. Orders taken in between are in
+Stripe and are unaffected.

@@ -1,5 +1,5 @@
 import type { AstroIntegration } from 'astro';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { parse } from 'yaml';
@@ -34,6 +34,7 @@ export function iconsIntegration(): AstroIntegration {
           sharp(source, { density: 300 }).resize(size, size, { fit: 'contain', background: CLEAR });
 
         const out = join(root, 'public');
+        mkdirSync(out, { recursive: true }); // nothing else lives there, so git does not keep it
         writeFileSync(join(out, 'favicon.png'), await square(96).png().toBuffer());
         writeFileSync(join(out, 'favicon.ico'), ico(await square(48).png().toBuffer(), 48));
         // Resize first, then lay the result on the page colour, so the logo's

@@ -48,3 +48,10 @@ console.log(
   `✓ shipping.json — ${config.zones.length} zones` +
     (config.provisional ? '  (PROVISIONAL RATES)' : '')
 );
+
+// The one site detail an API route needs: where to send people when a form
+// cannot be delivered. Frozen here for the same reason as the catalogue.
+const site = await reader.singletons.site.read();
+if (!site) throw new Error('content/site.yaml is missing');
+writeFileSync(join(OUT, 'site.json'), JSON.stringify({ contactEmail: site.contactEmail }, null, 2), 'utf8');
+console.log('✓ site.json');

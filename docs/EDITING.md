@@ -1,11 +1,7 @@
 # Editing the bolder website
 
 A guide for Samantha. No code, no jargon. If something here doesn't match what
-you see on screen, ask Fern — the site changed, not you.
-
-> **Not ready to hand over yet.** Three things this guide needs are still being
-> built: adding photos, editing the About/FAQ/Customs pages, and changes going
-> live on their own after you save. Each is marked below. Everything else works.
+you see on screen, tell Fern — the site changed, not you.
 
 ---
 
@@ -15,141 +11,161 @@ you see on screen, ask Fern — the site changed, not you.
 
 Sign in with GitHub the first time. After that it remembers you.
 
-You'll see three sections in the sidebar:
+The sidebar has four groups:
 
-- **Rings** — everything in the shop
-- **Pages** — the writing on About, Customs, and so on
-- **Settings** — shipping rates and site-wide bits
+| Group | What's in it |
+|---|---|
+| **Shop** | **Pieces** (everything for sale), **Collections** (like "before the melt sale"), **Shipping rates** |
+| **Pages** | **Home page**, **FAQ + About**, **Customs page**, **Contact page**, **Ring sizing page** |
+| **Policies** | Shipping, Returns, Privacy |
+| **Site** | **Site details** — your logo, email, Instagram and TikTok links, the announcement bar |
 
 ---
 
 ## The one thing that's different from Squarespace
 
-**Changes take about a minute to appear.**
+**Changes take about three minutes to appear.**
 
-When you hit Save, the website rebuilds itself in the background. Refresh the
-live site after a minute or two and your change will be there. If it still
-isn't after five minutes, something went wrong — tell Fern.
+When you press **Save**, the website checks your change and rebuilds itself.
+Refresh the live site a few minutes later and it's there.
 
-*(The automatic rebuild is not set up yet. Until it is, Fern publishes changes.)*
-
-Everything else should feel familiar.
-
----
-
-## Adding a ring
-
-1. **Rings** → **+ New**
-2. Fill in the **Ring name**. This also becomes the web address, so write it the
-   way you'd want someone to read it — `opal shark sz 10`, not `ring 4 final v2`.
-3. Set **Status** to **Draft** while you work. Nobody can see a draft. Switch it
-   to **Published** when you're ready.
-4. Choose the **Sizing**:
-   - **Fixed size** — a one-off piece in one size. Put the size in the Size box.
-   - **Any size** — made to order, cast at whatever size they pick, same price
-     whatever the size. Add **one** row under Pricing & stock. The customer still
-     chooses a size at checkout and it comes through on your order email.
-   - **Price varies per size** — made to order where bigger sizes cost more, like
-     bolder bird and toad ring. Add one row per size, each with its own price.
-   - **Adjustable** — fits a range. Put the range in, like `8-9.5`.
-5. Under **Pricing & stock**, add the price **in cents**. $290 is `29000`.
-   This looks odd but it means a price can never be wrong by a rounding error.
-   - Leave **Sale price** empty unless it's actually on sale.
-   - **Stock**: type `unlimited` if you can remake it, or a number if there's
-     genuinely only one.
-6. **Photos — not built yet.** For now Fern adds the photos; you can already
-   edit each photo's **Alt text**. Describe the ring to someone who can't see
-   it: "Chunky silver band with a green boulder opal, bezel set." This is how
-   Google Images finds your work, so it's worth the thirty seconds.
-7. Write the **Description** the way you always have.
-8. Save.
+If it still isn't there after ten minutes, something was wrong with the change
+and the site has stayed exactly as it was — nothing is broken. You may get an
+email from GitHub saying a "run failed". Forward it to Fern.
 
 ---
 
-## Marking a ring sold
+## Adding a piece
 
-Open the ring → **Pricing & stock** → set **Stock** to `0` → Save.
+1. **Shop → Pieces → Add**
+2. **Name** — this also becomes the web address, so write it the way you'd want
+   someone to read it: `opal shark sz 10`, not `ring 4 final v2`.
+3. **Status** — leave it on **Draft** while you work. Nobody can see a draft.
+   Switch to **Published** when you're ready.
+4. **Collections** — tick any it belongs to. Optional.
+5. **Photos** — press **Add**, then **Choose file**. Straight from your phone
+   is fine; the site makes the smaller versions itself.
+   - The **first photo** is the one shown in the shop. Drag to reorder.
+   - **Describe this photo** — say what's in it to someone who can't see it:
+     *"Chunky silver ring with a green boulder opal, worn on an index finger."*
+     This is how Google Images finds your work. It's worth the thirty seconds.
+6. **Sizing** — pick one:
+   - **Fixed size / no size** — a one-off in one size (put the size in the
+     **Size** box), or a pendant (leave it blank).
+   - **Any size** — made to order at whatever size they pick, one price. The
+     customer chooses a size and it's on your order email.
+   - **Price varies per size** — made to order where bigger sizes cost more,
+     like bolder bird. One row per size, each with its own price.
+   - **Adjustable** — put the range in, like `8-9.5`.
+7. **Pricing & stock** — the price is **in cents**: $290 is `29000`. It looks
+   odd, but it means a price can never be off by a rounding error.
+   - **Sale price** — leave empty unless it's on sale.
+   - **Stock** — `unlimited` if you can remake it, or a number if there's
+     really only one (`1`).
+8. **Description** — write it the way you always have.
+9. **Save.**
 
-The page stays up with a "Sold" badge. **That's deliberate.** Sold pieces show
-people what you can do and bring in custom enquiries — taking them down would
-throw away the search traffic they've earned.
+---
+
+## When something sells
+
+You don't have to do anything.
+
+- You get an email with the piece, **the size**, and where it's going.
+- A one-off piece is blocked from being bought twice **immediately**.
+- A few minutes later its page says **Sold** on its own.
+
+If the email says a piece was *"NOT updated on the site"*, the automatic part
+didn't work that time: open the piece, set **Stock** to `0`, Save. It still
+can't be bought twice in the meantime.
+
+Sold pieces stay on the site with a **Sold** badge. **That's deliberate** —
+they show people what you can do, bring in custom requests, and keep the search
+traffic they've earned.
+
+Orders themselves live in **Stripe**, not on the website: refunds, addresses,
+receipts. Put the Stripe app on your phone for a ping the moment something
+sells. Stripe emails the customer their receipt; you don't need to.
 
 ---
 
 ## Putting something on sale
 
-Open the ring → **Pricing & stock** → fill in **Sale price** (in cents) → Save.
+Open the piece → **Pricing & stock** → fill in **Sale price** (in cents) → Save.
 
-To end the sale, **clear the Sale price box**. Leaving a number in there with
-the sale "off" is exactly the trap the old site had — one listing was sitting on
-a $2.30 sale price against a $280 ring, waiting for someone to switch it on.
-Here, empty means not on sale. There's no separate switch to get wrong.
+To end the sale, **clear the Sale price box**. Empty means not on sale; there's
+no separate switch to forget about.
+
+To make a sale page like "before the melt sale": **Shop → Collections → Add**,
+name it, then tick that collection on each piece. It gets its own tab in the
+shop and its own address.
 
 ---
 
 ## Taking payment for a custom ring
 
-**Don't edit a shop listing to do this.** The old site needed that; this one
-doesn't, and changing a live price where customers can see it caused problems.
-
-Instead:
+Don't make a shop listing for it. Instead:
 
 1. Agree the price with your customer by email.
-2. Go to the **Stripe dashboard** → **Payment links** → **New**.
+2. In the **Stripe dashboard** → **Payment links** → **New**.
 3. Enter the amount and a name like "Custom ring — Debbie".
 4. Send them the link.
 
-It works from your phone, nothing appears in the public shop, and two
-commissions can run at once without interfering.
+It works from your phone, nothing shows in the public shop, and two commissions
+can run at once.
 
 ---
 
-## Changing shipping prices
+## Changing the words on a page
 
-**Settings** → **Shipping**. Each zone has a name, the countries it covers, the
-price in cents, and how many business days it takes.
+**Pages** → pick the page → change it → Save.
 
-The rates in there now are **sensible guesses, not your real ones**. Until you
-replace them and untick "These rates are still provisional", the shipping page
-shows a warning. Customers are charged whatever is in there, so it's worth doing
-early.
+- **Home page** — the headline, the line under it, the big photo, and the
+  "How do you make your rings?" story.
+- **FAQ + About** — add, remove or reorder questions; your bio; your photos.
+- **Customs page** — the heading, the "4-6 weeks" line, the gallery photos, and
+  the notes beside the form.
+- **Ring sizing page** and the three **Policies** — plain text with headings.
 
----
-
-## Editing About, Customs, and the FAQs
-
-**Not built yet.** Those pages can't be edited here for now — send Fern the
-change.
+Policies and the sizing page have a **Still a draft** tick box. While it's
+ticked, the page shows a small "not signed off yet" note. Untick it once you're
+happy with the wording.
 
 ---
 
-## When a ring name repeats
+## Shipping prices
 
-If you make another "opal shark sz 10", the site will stop you using that name
-again — the sold one still has that address. Add a number: `opal shark sz 10 2`.
+**Shop → Shipping rates.** Each zone has a name, the countries it covers
+(two-letter codes: `CA`, `US`, `GB`…), the price in cents, and how long it takes.
 
----
+Customers choose their country in the cart and are charged that zone's price.
+A country that isn't in any zone can't check out — add it to a zone, or make a
+new one.
 
-## Orders
-
-Orders don't live on the website. They're in **Stripe**.
-
-- You get an email for every order, with the ring and **the size**.
-- A one-off ring that sells is blocked from being bought twice straight away,
-  but its page keeps saying "Add to cart" until you set its Stock to `0`. Do
-  that when the order email arrives.
-- Install the **Stripe app** on your phone for a notification the moment
-  something sells.
-- Refunds are in the Stripe dashboard.
-- Stripe emails the customer their own receipt — you don't need to.
+The rates in there now are **placeholders, not yours**. Replace them and untick
+**These rates are still provisional**; until then the shipping page says so.
 
 ---
 
-## If something looks broken
+## The announcement bar
 
-1. Wait two minutes and refresh — it may still be rebuilding.
-2. Check you hit Save.
-3. Tell Fern what you were doing when it broke.
+**Site → Site details → Announcement bar.** Type a line ("holiday orders close
+Dec 12") and it appears across the top of every page. Clear it to remove it.
 
-You can't permanently break the site from here. Every change is saved in full
+---
+
+## When a name repeats
+
+If you make another "opal shark sz 10", the editor won't let you reuse the web
+address — the sold one still lives there. Add a number: `opal-shark-sz-10-2`.
+
+---
+
+## If something looks wrong
+
+1. Wait five minutes and refresh — it may still be rebuilding.
+2. Check you pressed Save.
+3. Tell Fern what you were doing.
+
+You can't permanently break the site from here. Every change is kept in a full
 history and can be undone.

@@ -1,11 +1,11 @@
-# Validating the site locally
+# Validating the site yourself
 
-A walkthrough for checking the current state yourself, in about 30 minutes.
-Each step says what you should see. Where the honest answer is "this is broken
-or missing", it says that too — those are listed in [REVIEW.md](REVIEW.md).
+A walkthrough of the whole thing on your own machine, in about 40 minutes.
+Each step says what you should see.
 
-Steps 1–5 were run exactly as written during the November review. Step 6
-(Stripe) could not be run there and is the one part you would be first to try.
+**What has and has not been run before you.** Steps 0–5 were run exactly as
+written on 28 November 2026 and passed. Step 6 (a real Stripe test payment) has
+not been run by anyone: it needs a Stripe test key, and you would be first.
 
 ---
 
@@ -13,195 +13,187 @@ Steps 1–5 were run exactly as written during the November review. Step 6
 
 ```bash
 git checkout claude/brave-shannon-x8464v && git pull
-npm ci
-ls tmp-images/products | wc -l     # expect 12. If not: npm run fetch:images
+npm install
 ```
 
-Node 22.6 or newer is required (you are on 24).
+Node 22.6 or newer. No accounts, no keys. If `npm run dev` complains about a
+missing module after a pull, you skipped `npm install`.
 
 ---
 
-## 1. The storefront — `npm run dev`
+## 1. One command that checks most of it
 
-Open http://localhost:4321. No accounts or keys are needed.
+```bash
+npm run test:all
+```
+
+| You should see | Meaning |
+|---|---|
+| `tsc` prints nothing | Types are sound |
+| `Tests  36 passed` | Pricing, shipping zones and stock edits behave |
+| `removed 79 unused original photos` in the build output | Only resized photos are deployed |
+| `73 passed` | Cart, forms, webhook, every page and every old address work on the real Workers runtime |
+
+The browser tests need Chromium once: `npx playwright install chromium`.
+
+If this passes, the rest of this page is you seeing it with your own eyes.
+
+---
+
+## 2. The storefront — `npm run dev`
+
+Open http://localhost:4321.
 
 | Open | You should see |
 |---|---|
-| `/` | A ring photograph in the hero beside the headline; eight rings in a 4 × 2 grid |
-| `/shop` | Ten rings. The two **Sold** ones (textured citrine, jelly bean opal) are last and dimmed |
-| `/shop/p/opal-shark-sz-10` | Fixed size: "Size 10", no size picker, $300 |
-| `/shop/p/bolder-bird` | Size picker with prices — $290 at 7 up to $340 at 12 |
-| `/shop/p/drippy-honey` | Size picker 4–13, one price ($275) whatever the size |
-| `/shop/p/ruby-tiger-sz-9-5` | ~~$245~~ **$215** and a Sale badge |
-| `/shop/p/leap-ring-sz-10` | "One of a kind" badge |
-| `/shop/p/traveling-stones-adjustable-sz-8-9-5` | **404** — it is a draft |
-| `/custom-work` | Samantha's form, field for field; "*customs take 4-6 weeks…" under the heading |
-| `/about` | Her seven FAQs and the "about bolder" text, word for word |
-| `/policies/shipping`, `/sizing` | A red **Draft** notice on each |
+| `/` | Her wax-seal logo in the header and browser tab. Two ringed hands in the hero. Five available pieces |
+| `/shop` | Nine pieces: five available, then four **Sold** ones. Tabs: *All*, *before the melt sale* |
+| `/shop/before-the-melt-sale` | Only the pieces in that collection |
+| `/shop/p/alien-ring` | "One of a kind", $285, Size 9, eight photos with thumbnails |
+| `/shop/p/bolder-bird` | A size picker with prices, from $290 |
+| `/shop/p/drippy-honey` | A size picker 4–13, $250 whatever the size |
+| `/shop/p/opal-shark-sz-10` | ~~$230~~ **$115** and a Sale badge |
+| `/shop/p/amethyst-letter-pendant` | A **Sold** button that cannot be pressed |
+| `/shop/p/toad-ring` | **404** — it is a draft |
+| `/custom-work` | Her gallery, her form field for field, an upload box |
+| `/about` | Her FAQs, bio and photos; a short message form at the foot |
+| `/policies/shipping`, `/sizing` | A "not signed off yet" note; the rates table says the rates are placeholders |
 
-Narrow the window to phone width: the grid drops to two columns, the customs
-form moves above the notes, the header still fits on one line.
-
-**Known gaps you will notice:** no gallery on the customs page, no video on the
-FAQ page, a text wordmark instead of her logo.
+Narrow the window to phone width: two columns in the shop, the form above the
+notes on the customs page, the header on one line.
 
 ### The cart
 
 1. On **bolder bird**, press *Add to cart* without choosing a size → it asks for one.
-2. Choose **12**, add → the drawer opens showing **$340**.
-3. Press **+** → subtotal **$680**, the header badge reads 2.
-4. On **leap ring**, add → its **+** button is disabled (stock is 1).
-5. Press **Esc** → the drawer closes and focus returns to the Cart button.
-6. Press *Checkout* → "Payments are not configured yet." That is correct here.
+2. Choose the largest size, add → the drawer opens with that size's price.
+3. On **alien ring**, add → its **+** is disabled: there is only one.
+4. **Shipping to** → choose Canada, then United States, then Australia. Shipping
+   and total change each time ($15 / $25 / $35 — placeholder rates).
+5. Reload the page → the cart and the country are remembered.
+6. Press *Checkout* → "Payments are not configured yet." Correct, without a key.
 
 ---
 
-## 2. The CMS — still `npm run dev`
+## 3. The editor — still `npm run dev`
 
-Open http://localhost:4321/keystatic. In dev it runs in local mode: no login,
-and saves write straight to `content/`.
+Open http://localhost:4321/keystatic. No login in local mode: it writes
+straight to files in the repository.
 
-| Try | You should see |
-|---|---|
-| Rings → ruby tiger → clear **Sale price** → Save | The product page shows $245 with no Sale badge |
-| Rings → leap ring → Stock `0` → Save | A Sold badge; the buy button reads "Sold" |
-| Rings → mirrored teardrop → Status **Published** → Save | It appears in `/shop` |
-| Settings → Shipping → change a rate → Save | **Nothing changes** on `/policies/shipping` until you run `npm run build:catalog` — the dev server does not regenerate the frozen catalogue (REVIEW P2-3) |
-| Rings → any ring → Photos | A text box asking for an "Image key". **There is no way to upload a photo** (REVIEW P0-1) |
-| Look for About, FAQ, Customs | **They are not there** (REVIEW P0-3) |
+1. **Shop → Pieces → alien ring.** Change the name, Save. `git diff` shows a
+   one-line change in `content/products/alien-ring.mdoc`; the page shows the new
+   name on refresh. Undo it with `git checkout content/`.
+2. **Photos → Add → Choose file**, pick any photo from your computer, describe
+   it, Save. `git status` shows a new file under
+   `src/assets/products/alien-ring/images/`; the product page shows it at once.
+   Undo with `git checkout content/ && git clean -fd src/assets/`.
+3. **Pages → Home page.** Change the headline, Save, refresh `/`.
+4. **Site → Site details → Announcement bar.** Type something, Save: a bar
+   appears on every page.
+5. **Shop → Shipping rates.** The three zones and their prices.
 
-Then `git diff content/` to see exactly what the CMS wrote, and
-`git checkout -- content/` to undo it.
-
----
-
-## 3. Build and static checks
-
-```bash
-npm run build        # ends "Complete!"; logs 15 redirects
-npm run typecheck    # no output
-npm run check        # 0 errors, 0 warnings, 0 hints
-npm run preflight    # "Preflight passed" with 5 warnings
-```
-
-The five warnings are provisional shipping rates and four draft pages. They are
-launch blockers, not build blockers.
+What Samantha will use differs in one way: on the deployed site the editor
+signs in with GitHub and each Save is a commit. That path needs the GitHub App
+and has not been run yet ([DEPLOY.md](DEPLOY.md)).
 
 ---
 
-## 4. The production build on the real runtime
+## 4. The real runtime — `npm run dev:worker`
 
-This is the test that matters. `npm run dev` is Astro's dev server; this is the
-same `workerd` runtime Cloudflare runs.
+This builds the site and serves it the way Cloudflare will, at
+http://localhost:8787. Redirects, headers and URL shapes only exist here.
 
 ```bash
-npm run dev:worker        # http://localhost:8787
+curl -sI localhost:8787/shop/ | head -3
+#   307 → /shop                  (no trailing-slash duplicates)
+curl -sI localhost:8787/shop/p/7tuvix3lwe4hixbfdwbfm4az1s7awq | head -3
+#   301 → /shop/p/opal-shark-sz-10   (an old Squarespace address)
+curl -sI localhost:8787/_worker.js/index.js | head -1
+#   404                           (the server code is not downloadable)
+curl -s localhost:8787/robots.txt
+#   Allow: /  and the sitemap line
+
+npm run verify:redirects -- http://localhost:8787
+#   All 15 redirects OK
 ```
 
-Product photos will be missing: the local R2 bucket starts empty. To fill it
-from the photos you already have (about two minutes):
+The checkout endpoint refuses bad carts before it ever looks for a Stripe key:
 
 ```bash
-find tmp-images -type f | while read -r f; do
-  npx wrangler r2 object put "boldermade-images/${f#tmp-images/}" \
-    --file "$f" --content-type image/jpeg --local
-done
-```
-
-In a second terminal:
-
-```bash
-B=http://localhost:8787
-
-# Canonical URLs answer directly — this was a 307 before the November fix
-curl -sI $B/shop | head -1                         # HTTP/1.1 200 OK
-curl -sI $B/shop/ | grep -i -E '^HTTP|^location'   # 307 → /shop
-
-# Every old Squarespace URL lands in one hop
-node --experimental-strip-types scripts/verify-redirects.ts $B
-#   → All 15 redirects OK
-
-# Unknown pages are real 404s with the styled page
-curl -s -o /dev/null -w '%{http_code}\n' $B/nope     # 404
-
-# The server bundle is not downloadable
-curl -s -o /dev/null -w '%{http_code}\n' $B/_worker.js/index.js   # 404
-
-# Security headers
-curl -sI $B/shop | grep -i -E 'nosniff|referrer|x-frame'
-
-# Images resize; only the width matters
-curl -sI -H 'accept: image/avif' "$B/img/products/opal-shark-sz-10/01.jpg?w=640" \
-  | grep -i -E '^HTTP|content-type|x-image-transform'    # 200, image/avif
-curl -s -o /dev/null -w '%{http_code}\n' "$B/img/products/opal-shark-sz-10/01.jpg?w=641"  # 400
-```
-
-Staging mode:
-
-```bash
-npm run build:staging && grep -c noindex dist/shop/index.html && cat dist/robots.txt
-#   → 1, and "Disallow: /"
-npm run preflight      # FAILS on purpose: a staging build with no NOINDEX set
-npm run build          # put the production build back
+post() { curl -s -X POST localhost:8787/api/checkout -H 'content-type: application/json' -H 'origin: http://localhost:8787' -d "$1"; echo; }
+post '{"items":[{"slug":"alien-ring","size":"","qty":1}]}'                    # choose where it is shipping to
+post '{"items":[{"slug":"alien-ring","size":"","qty":1}],"country":"BR"}'    # not set up yet
+post '{"items":[{"slug":"alien-ring","size":"","qty":3}],"country":"CA"}'    # Only 1 … left
+post '{"items":[{"slug":"toad-ring","size":"","qty":1}],"country":"CA"}'     # no longer available (draft)
+post '{"items":[{"slug":"alien-ring","size":"","qty":1,"price":1}],"country":"CA"}'   # Payments are not configured — the price sent is ignored
 ```
 
 ---
 
-## 5. SEO spot-checks
+## 5. Search engines
 
-View source on `/shop/p/opal-shark-sz-10` and confirm:
+```bash
+npm run build && npm run preflight
+```
 
-- `<title>` — "opal shark sz 10 — bolder"
-- `<meta name="description">` — her description
-- `<link rel="canonical">` — `https://www.boldermade.ca/shop/p/opal-shark-sz-10`, no trailing slash
-- `og:image` — a `/img/products/…` URL
-- one `<h1>`
-- `application/ld+json` — a `Product` with `price` "300.00", `priceCurrency` "CAD", `InStock`
+Preflight passes with warnings you already know about: placeholder shipping
+rates and the four draft pages.
 
-Paste the page source into Google's Rich Results Test (the "Code" tab) to
-confirm the product markup validates. Expect warnings for missing shipping and
-return details (REVIEW P2-4).
+In `dist/`:
 
-For performance, run Lighthouse from Chrome DevTools against
-`http://localhost:8787/shop`.
+- `shop/p/alien-ring/index.html` has one `<h1>`, a canonical URL with no
+  trailing slash, and a `Product` JSON-LD block priced `285` in `CAD`.
+- `sitemap-0.xml` lists the published pieces, the collection and the pages —
+  no drafts, no `/cart`, no `/keystatic`.
+- `_redirects` has one line per old Squarespace address.
+- `_astro/` holds only resized photos (`.webp`, plus `.jpg` copies for link previews and search results) — no original photographs.
 
 ---
 
 ## 6. Payments — not yet run by anyone
 
-Needs a Stripe account in test mode and the Stripe CLI.
+You need a Stripe account in **test mode** ([ACCOUNTS.md](ACCOUNTS.md)) and the
+Stripe CLI.
 
 ```bash
-# .dev.vars  (gitignored)
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...     # printed by the next command
-ORDER_NOTIFY_EMAIL=you@example.com
-```
+cp .env.example .dev.vars
+# put your sk_test_… key in STRIPE_SECRET_KEY
 
-```bash
 stripe listen --forward-to localhost:8787/api/webhook
+# copy the whsec_… it prints into STRIPE_WEBHOOK_SECRET in .dev.vars
+
 npm run dev:worker
 ```
 
-| Try | Expect |
-|---|---|
-| Buy **bolder bird, size 12** with card `4242 4242 4242 4242` | Stripe shows **$340.00 CAD**, line item "bolder bird — size 12" |
-| Look at the shipping choices | **All three zones are selectable whatever the address.** This is REVIEW P0-4, not a mistake on your part |
-| Complete the payment | Redirect to `/checkout/success`; the cart is emptied |
-| Buy **leap ring**, then `npx wrangler kv key list --binding SOLD --local` | A key `leap-ring-sz-10:` |
-| Try to buy leap ring again | "leap ring sz 10 has just sold." |
-| Buy **drippy honey** only, then list the keys again | No new key — made-to-order rings are never flagged |
-| `curl -X POST $B/api/checkout -H 'content-type: application/json' -d '{"items":[{"slug":"bolder-bird","size":"12","qty":1,"price":1}]}'` | A Stripe URL still priced at $340 — a price sent by the client is ignored |
-| Same with `"size":"99"` | 400, "Please choose a size…" |
+1. Add **alien ring** to the cart, choose **Canada**, press *Checkout*.
+   → Stripe's page: alien ring $285.00, "Shipping — Canada" $15.00, total
+   $300.00 CAD. The country field offers Canada only.
+2. Pay with `4242 4242 4242 4242`, any future date, any CVC.
+   → You land on "Thank you"; the cart is empty.
+3. In the `stripe listen` terminal: `checkout.session.completed` → **200**.
+4. Try to buy alien ring again → **"alien ring has just sold."**
+5. Go back, choose **United States** with bolder bird in the cart →
+   $25 shipping and a US-only address form.
+6. Start a checkout for a one-off piece and abandon it. In the Stripe dashboard
+   the session expires after 31 minutes, not 24 hours.
 
-If any of these differ, that is a finding — this path has only ever been
-reasoned about.
+To reset: delete `.wrangler/state/` (your local sold flags).
+
+If step 1 fails with "Could not start checkout", the terminal running
+`dev:worker` shows Stripe's actual complaint — send it to me. The parameters
+are built from Stripe's documentation and unit-tested, but they have never
+been accepted by Stripe itself.
+
+With `RESEND_API_KEY` and `ORDER_NOTIFY_EMAIL` also set, step 2 sends the order
+email, and the forms on `/custom-work` and `/about` deliver.
 
 ---
 
-## What cannot be validated locally
+## What cannot be checked on your machine
 
-- Image Transformations on a real Cloudflare zone
-- The order and custom-request emails (needs Resend and DNS)
-- Keystatic's GitHub login, and whether a save reaches the live site (no pipeline exists)
-- Anything compared against the live Squarespace site
+| | Why | When |
+|---|---|---|
+| The publish workflow | Runs on GitHub, on `main` or a pull request | First merge or PR |
+| The editor's GitHub login | Needs the GitHub App | Staging |
+| A sale committing the stock change | Needs `GITHUB_TOKEN` on a deployed Worker | Production only, by design |
+| Cloudflare Access, custom domains, real caching | Cloudflare | Staging |
+| Email deliverability | Needs the domain verified in Resend | After DNS moves |

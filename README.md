@@ -1,50 +1,77 @@
 # boldermade
 
-Migration of [boldermade.ca](https://www.boldermade.ca) — "bolder", handmade
-statement rings by Samantha, Toronto — from Squarespace Commerce to a statically
-rendered Astro site on Cloudflare, with Stripe Checkout and a git-backed CMS.
+[boldermade.ca](https://www.boldermade.ca) — "bolder", handmade statement rings
+by Samantha, Toronto — rebuilt as a static Astro site on Cloudflare's free tier,
+with Stripe Checkout and an editor Samantha can use without touching code.
+It replaces a Squarespace Commerce site.
 
-## Status
+## Status — 28 November 2026
 
-**Storefront built; owner-facing half unfinished; never deployed.** Not ready
-for cutover — see the review.
+**Built, tested locally, not yet deployed.** The site, the editor, checkout, the
+forms and the publish pipeline all exist and pass their tests. What is left is
+account setup that only a person can do (Stripe, Cloudflare DNS, Resend, the
+editor's GitHub login), a real payment in Stripe test mode, and Samantha's
+sign-off on her policies and shipping rates.
 
-- 🔍 **[docs/REVIEW.md](docs/REVIEW.md)** — November 2026 adversarial review: what works, what does not, what is missing, decisions needed
-- ✅ **[docs/VALIDATION.md](docs/VALIDATION.md)** — check the site yourself in 30 minutes
-- 🛠 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — run it locally in three commands
-- 🚀 **[docs/DEPLOY.md](docs/DEPLOY.md)** — secrets, Stripe/Resend setup, keeping staging private
-- ✍️ **[docs/EDITING.md](docs/EDITING.md)** — Samantha's guide, no jargon
-- 📋 **[docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md)** — the plan: current-state
-  audit, architecture, decisions and rejected alternatives, SEO/URL mapping,
-  phased tasks, cutover runbook, open questions and risk register.
+| | |
+|---|---|
+| 🧭 **[docs/VALIDATION.md](docs/VALIDATION.md)** | Check everything yourself, step by step |
+| 🔑 **[docs/ACCOUNTS.md](docs/ACCOUNTS.md)** | Stripe and Cloudflare DNS setup — the work only you can do |
+| 🚀 **[docs/DEPLOY.md](docs/DEPLOY.md)** | Publishing, staging, secrets, cutover checklist |
+| 🛠 **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** | Running and changing the code |
+| ✍️ **[docs/EDITING.md](docs/EDITING.md)** | Samantha's guide to the editor |
+| 🔍 **[docs/REVIEW.md](docs/REVIEW.md)** | The adversarial review, and what became of each finding |
+| 📋 **[docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md)** | The original plan, audit, SEO mapping and cutover runbook |
 
 ## Quick start
 
 ```bash
 npm install
-npm run fetch:images   # once — pulls product photos into ./tmp-images
-npm run dev            # http://localhost:4321  (CMS at /keystatic)
+npm run dev        # http://localhost:4321   editor at /keystatic
 ```
 
-## Repository contents
+No accounts or keys are needed. Photos are in the repository.
 
-| Path | Purpose |
+```bash
+npm test           # 36 unit tests: pricing, shipping zones, stock edits
+npm run test:e2e   # builds, then 73 browser tests against the real Worker
+```
+
+## How it fits together
+
+```
+ Samantha saves in /keystatic ──► commit to main ──► GitHub Actions
+                                                       shrink new photos
+                                                       typecheck · unit tests
+                                                       build · browser tests
+                                                       preflight
+                                                       deploy ──► Cloudflare Worker
+                                                                   static pages + 3 API routes
+ Customer ──► static page ──► cart (browser) ──► /api/checkout ──► Stripe Checkout
+                                                  /api/webhook ◄── paid
+                                                     ├─ flags the piece sold at once (KV)
+                                                     ├─ commits the stock change ──► rebuild
+                                                     └─ emails Samantha the order
+```
+
+| Path | What lives there |
 |---|---|
-| `docs/MIGRATION_PLAN.md` | The migration plan |
-| `src/` | Astro storefront, API routes, design tokens |
-| `content/` | Products and settings, edited through Keystatic |
-| `scripts/` | Import, image rescue, preflight, redirect verification |
-| `html/`, `css/` | Squarespace captures used for the audit (reference only) |
-| `data/` | Squarespace CSV export and derived manifests |
+| `content/` | Everything Samantha edits: pieces, collections, pages, policies, shipping rates |
+| `src/assets/` | Photographs, exactly as uploaded. Resized at build time |
+| `src/pages/` | Pages, and the three API routes under `api/` |
+| `src/lib/` | Rules with tests: `checkout.ts`, `stock.ts`, `money.ts` |
+| `keystatic.config.ts` | The editor: every field Samantha sees |
+| `scripts/` | Squarespace sync, preflight, photo shrinking, redirect check |
+| `tests/` | `unit/` (vitest) and `e2e/` (Playwright) |
+| `.github/workflows/publish.yml` | Check, build and deploy on every push to `main` |
+| `html/`, `css/`, `data/` | Squarespace captures and the product export, kept for reference |
 
-## What blocks launch
+## What is left before launch
 
-From [docs/REVIEW.md](docs/REVIEW.md):
-
-1. Samantha cannot upload photos in the CMS.
-2. Nothing publishes a CMS save, and this code is not on `main`.
-3. About, FAQ, Customs and policy copy is not editable in the CMS.
-4. Checkout does not tie the shipping rate to the destination.
-5. Stripe, Resend, the Keystatic GitHub App and DNS on Cloudflare do not exist yet.
-
-Do not cut over during the holiday season.
+1. **Accounts** — Stripe (Samantha's), domain DNS on Cloudflare, Resend, the
+   editor's GitHub App. See [ACCOUNTS.md](docs/ACCOUNTS.md) and [DEPLOY.md](docs/DEPLOY.md).
+2. **One real test payment** end to end in Stripe test mode ([VALIDATION.md](docs/VALIDATION.md) §6).
+3. **Samantha's numbers and words** — real shipping rates, lead time on
+   made-to-order rings, sign-off on the three policies and the sizing page.
+4. **Merge to `main`** so the publish workflow starts running.
+5. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).

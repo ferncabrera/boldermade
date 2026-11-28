@@ -1,6 +1,7 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
+import site from '../../generated/site.json' with { type: 'json' };
 import { METALS, SOURCES } from '../../lib/contact.ts';
 
 /**
@@ -133,7 +134,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const to = env.ORDER_NOTIFY_EMAIL ?? import.meta.env.ORDER_NOTIFY_EMAIL;
   if (!apiKey || !to) {
     console.warn('form received but email is not configured');
-    return json({ error: 'The form is not connected yet. Please email boldermade@gmail.com.' }, 503);
+    return json({ error: `The form is not connected yet. Please email ${site.contactEmail}.` }, 503);
   }
 
   const res = await fetch('https://api.resend.com/emails', {
@@ -151,7 +152,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   if (!res.ok) {
     console.error('resend failed', res.status, await res.text());
-    return json({ error: 'Could not send right now. Please email boldermade@gmail.com.' }, 502);
+    return json({ error: `Could not send right now. Please email ${site.contactEmail}.` }, 502);
   }
   return json({ ok: true });
 };

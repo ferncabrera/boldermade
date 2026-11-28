@@ -16,6 +16,28 @@
 
 ---
 
+> ## Read this first — what changed after this plan was written
+>
+> This document is the September 2026 plan. It is kept because the audit, the
+> SEO mapping (§8) and the cutover reasoning (§13) still hold. Four of its
+> decisions were reversed in November after an adversarial review
+> ([REVIEW.md](REVIEW.md)); where the text below disagrees with this box, the
+> box is right.
+>
+> | The plan says | What was built instead | Why |
+> |---|---|---|
+> | Photos in R2, resized by Cloudflare Image Transformations through an `/img` Worker route (§4, §5, §10) | Photos in the repository under `src/assets`, resized at build time | It was the only way Samantha could upload a photo without custom upload code. At this catalogue size the storage argument for R2 never applied |
+> | A one-time CSV import (§6.2) | `npm run sync`, a re-runnable sync from the live shop | The CSV was ten weeks stale by November and the importer overwrote edits |
+> | Checkout offers every shipping zone and the customer picks (§7.2) | The destination is chosen in the cart; Stripe gets one rate and one zone's countries | Hosted Checkout cannot bind a rate to an address, so a buyer abroad could choose domestic shipping |
+> | Samantha marks a piece sold by hand after the order email (§7.4, §9) | The webhook commits the stock change; she does nothing | It was the step most likely to be forgotten |
+> | Staging by `NOINDEX` build on the same Worker | A separate staging Worker, address and KV | A staging deploy after launch would have de-indexed the live shop |
+> | Page copy in templates | Every page is editable in Keystatic | The brief asked for it; the first build did not deliver it |
+>
+> Current state, how to run it and what is left: [README.md](../README.md).
+> How to deploy and cut over: [DEPLOY.md](DEPLOY.md).
+
+---
+
 ## 1. Executive summary
 
 Migrate `boldermade.ca` off Squarespace Commerce onto a statically-rendered
@@ -894,6 +916,10 @@ Recorded so a reviewer can challenge them:
 ---
 
 ## 17. Implementation status
+
+> **Historical.** This section describes the September build. The current state
+> is in [README.md](../README.md) and [REVIEW.md](REVIEW.md) §0; several items
+> below (R2, the `/img` route, the CSV importer) no longer exist.
 
 Built and verified in-repo. Not deployed — no Cloudflare resources exist yet.
 

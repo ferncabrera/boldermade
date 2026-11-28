@@ -9,7 +9,6 @@ dist/
 !.env.example
 .DS_Store
 *.log
-tmp-images/
 
 # Test output
 test-results/

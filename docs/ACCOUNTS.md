@@ -115,7 +115,10 @@ a five-minute rollback.
    project has never had; every week before cutover is data you cannot get later.
 9. **Bing Webmaster Tools** → import from Search Console.
 
-### For automated deploys (when I ask)
+### For automated deploys
+
+The publish workflow is written and waiting for these two values
+([DEPLOY.md](DEPLOY.md) has the rest of the first-deploy steps).
 
 10. Cloudflare → My Profile → API Tokens → Create token → template **Edit
     Cloudflare Workers**, restricted to this account and the `boldermade.ca`
@@ -127,7 +130,7 @@ a five-minute rollback.
 ### What to tell me
 
 - When the zone is active.
-- Whether you want staging at `staging.boldermade.ca` (my suggestion).
+- Staging is configured for `staging.boldermade.ca`; say so if you want a different name.
 - Nothing else — the token goes straight into GitHub, not through me.
 
 ---
