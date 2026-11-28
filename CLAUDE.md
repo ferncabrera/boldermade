@@ -1,0 +1,99 @@
+# bolder — notes for Claude
+
+This repository is the website for **bolder** (boldermade.ca): handmade rings by
+Samantha, Toronto. It is a static Astro site plus a small Cloudflare Worker for
+checkout. Two people work here:
+
+- **Samantha** owns the shop and is **not a programmer**. With her, speak in
+  plain language, never ask her to run a command or read a diff, and describe
+  every change as what a customer will see ("alien ring will show $285 and a
+  Sold badge"). Say prices in dollars; write them in cents.
+- **Fern** is the engineer. The docs in `docs/` are for him.
+
+## Changing what is in the shop
+
+Everything customers read is a file under `content/`. Edit those files; do not
+put shop copy in templates.
+
+| To change | Edit |
+|---|---|
+| A piece (name, price, stock, photos, description) | `content/products/<slug>.mdoc` |
+| Collections (e.g. a sale) | `content/collections/<slug>.yaml` |
+| Home, FAQ + About, Customs, Contact | `content/pages/*.yaml` |
+| Ring sizing, the three policies | `content/pages/sizing.mdoc`, `content/policies/*.mdoc` |
+| Shipping zones and rates | `content/settings/shipping.yaml` |
+| Logo, email, social links, announcement bar | `content/site.yaml` |
+
+The fields and their meaning are defined in `keystatic.config.ts`. Copy the
+shape of an existing file rather than inventing one.
+
+### Rules that matter
+
+- **Money is whole cents.** $285 is `28500`. Never a decimal, never dollars.
+- **Stock** is the text `"unlimited"` (she can remake it) or a count in quotes:
+  `"1"`, and `"0"` once sold. A paid order sets it to `"0"` automatically.
+- **A sale** is a `salePrice` (cents) lower than `price`. To end it, delete the
+  `salePrice` line. There is no on/off flag.
+- **Sizing** is one of `fixed` (one row; `fixedSize` holds the size, blank for
+  a pendant), `any` (one row; the customer picks a size), `variants` (one row
+  per size, each with its own `size` and `price`), `adjustable` (one row;
+  `sizeRange` like `8-9.5`).
+- **`status: draft`** hides a piece completely. New pieces start as drafts
+  until Samantha says to publish.
+- **Sold pieces stay.** Never delete a sold piece; it is her portfolio and it
+  holds search traffic. Set stock to `"0"`.
+- **The file name is the web address** (`/shop/p/<slug>`). Lowercase letters,
+  numbers, hyphens. Never rename a published piece's file. If an address must
+  change, add the old one to that piece's `legacySlugs` so it redirects.
+- **Never remove an entry from `legacySlugs`.** Each is a redirect from the old
+  Squarespace site.
+
+### Photos
+
+Photos live at `src/assets/products/<slug>/images/<n>/image.<ext>`, numbered
+from 0, and are listed in the piece's `images:` with the full path and an `alt`.
+The first is the one shown in the shop.
+
+1. Save each photo at the next number.
+2. Run `npm run images:shrink` **before committing**. It shrinks phone photos
+   and removes location data. Do not commit a photo that has not been through it.
+3. Write `alt` by looking at the photo: what it shows, to someone who cannot
+   see it. Not the piece's name again.
+
+Page photos follow the same pattern under `src/assets/<page>/`.
+
+## Checking a change
+
+```bash
+npm run build:catalog   # checks every price, stock value and shipping zone; seconds
+npm test                # unit tests
+npm run test:e2e        # full build + browser tests; run after any code change
+```
+
+`build:catalog` must pass before you say a content change is ready. If it
+reports a problem, fix the content — do not loosen the rule in
+`src/lib/validate.ts` to get past it without Fern.
+
+## Publishing
+
+`main` is the live site: every commit there is checked, built and deployed by
+`.github/workflows/publish.yml` in about three minutes. Work on a branch, open a
+pull request to `main`, wait for its check to pass, then merge when the person
+you are working with says to publish. Tell Samantha it takes a few minutes to
+appear.
+
+## Code
+
+- `worker/` is the server: checkout, the Stripe webhook, the forms. It may
+  import the pure modules in `src/lib/` (`checkout.ts`, `stock.ts`, …) and
+  `src/generated/*.json`, never `catalog.ts`, `content.ts` or `assets.ts`.
+- `src/generated/` is written by `build:catalog`. Do not edit or commit it.
+- The visual editor at `/keystatic` exists only in `npm run dev`.
+- `docs/DEVELOPMENT.md` has the rest.
+
+## Never
+
+- Commit a secret, a `.dev.vars` file, or anything about a customer or an order.
+- Uncomment the production route in `wrangler.toml` or change `DEPLOY_TARGET`;
+  that is the cutover, and it is Fern's to do from `docs/DEPLOY.md`.
+- Give the staging Worker a `GITHUB_TOKEN`.

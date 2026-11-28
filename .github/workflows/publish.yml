@@ -74,7 +74,7 @@ jobs:
         run: npm test
 
       # Resized photos are cached between runs; only new ones are processed.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: node_modules/.astro
           key: astro-images-${{ hashFiles('src/assets/**') }}
@@ -90,7 +90,7 @@ jobs:
           PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
           PUBLIC_GSC_VERIFICATION: ${{ vars.PUBLIC_GSC_VERIFICATION }}
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         id: browser
         with:
           path: ~/.cache/ms-playwright
