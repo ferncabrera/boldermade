@@ -31,6 +31,10 @@ export interface Env {
   ORDER_NOTIFY_EMAIL?: string;
   MAIL_FROM?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** The editor's sign-in: a GitHub App, and a key for its session cookie. */
+  KEYSTATIC_GITHUB_CLIENT_ID?: string;
+  KEYSTATIC_GITHUB_CLIENT_SECRET?: string;
+  KEYSTATIC_SECRET?: string;
   /** Both are needed before a sale is committed to the repository. Staging has neither. */
   GITHUB_TOKEN?: string;
   GITHUB_REPO?: string;

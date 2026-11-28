@@ -1,13 +1,18 @@
 import { config, fields, collection, singleton } from '@keystatic/core';
+import { MIN_PRICE_CENTS } from './src/lib/validate.ts';
 
 /* ---------------------------------------------------------------------------
    Shared field builders
 --------------------------------------------------------------------------- */
 
 /* Money is an integer number of CAD cents, never a float: 275.00 * 100 is
-   27499.999999999996 in JS, and that rounding error becomes a mispriced order. */
-const cents = (label: string, description?: string) =>
-  fields.integer({ label, description, validation: { isRequired: true, min: 0 } });
+   27499.999999999996 in JS, and that rounding error becomes a mispriced order.
+
+   `min` is the lowest amount the form will accept. For a piece it is the same
+   floor the publish check uses, so typing dollars by mistake (285 for $285) is
+   refused on the spot instead of after Save. */
+const cents = (label: string, description?: string, min = 0) =>
+  fields.integer({ label, description, validation: { isRequired: true, min } });
 
 /** A photo plus its description. Files are committed to the repo under
     `src/assets/<area>/…`, where the build resizes and re-encodes them. */
@@ -67,17 +72,22 @@ const draftFlag = fields.checkbox({
 const variant = fields.object(
   {
     size: fields.text({ label: 'Ring size', description: 'Only for "price varies per size". Otherwise leave blank.' }),
-    price: cents('Price (cents)', 'e.g. 29000 = $290.00'),
+    price: cents('Price (cents)', 'In cents, with no decimal point: 29000 is $290.00.', MIN_PRICE_CENTS),
     salePrice: fields.integer({
       label: 'Sale price (cents)',
-      description: 'Leave EMPTY when not on sale. There is no separate on/off switch.',
-      validation: { isRequired: false, min: 0 },
+      description:
+        'In cents, like the price, and lower than it. Leave EMPTY when not on sale. There is no separate on/off switch.',
+      validation: { isRequired: false, min: 1 },
     }),
     stock: fields.text({
       label: 'Stock',
       description: '"unlimited" if you can remake it, or a whole number. 0 shows the piece as Sold.',
       defaultValue: 'unlimited',
-      validation: { isRequired: true },
+      validation: {
+        isRequired: true,
+        // The same rule as the publish check (src/lib/validate.ts).
+        pattern: { regex: /^\s*(unlimited|\d+)\s*$/i, message: 'Type unlimited, or a whole number such as 1 or 0.' },
+      },
     }),
   },
   { label: 'Price & stock' }
@@ -88,9 +98,13 @@ const variant = fields.object(
 --------------------------------------------------------------------------- */
 
 export default config({
-  // The editor runs only in `npm run dev`, against the files in this checkout.
-  // Saving writes those files; publishing is an ordinary commit and push.
-  storage: { kind: 'local' },
+  // In `npm run dev` the editor works on the files in this checkout. On the
+  // deployed site it signs in with GitHub and every Save is a commit to main,
+  // which the publish workflow then checks, builds and deploys.
+  storage:
+    process.env.NODE_ENV === 'development'
+      ? { kind: 'local' }
+      : { kind: 'github', repo: 'ferncabrera/boldermade' },
 
   ui: {
     brand: { name: 'bolder' },

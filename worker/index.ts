@@ -8,12 +8,15 @@
  *   POST /api/checkout   turn a cart into a Stripe Checkout page
  *   POST /api/webhook    Stripe telling us an order was paid
  *   POST /api/contact    the custom-request and message forms
+ *   /api/keystatic/*     signing the editor in with GitHub
+ *   /keystatic/*         the editor's page, whatever address under it is asked for
  *
  * Written against the plain Workers API — no framework — so there is nothing
  * to upgrade here but Stripe's SDK.
  */
 import { checkout } from './checkout.ts';
 import { contact } from './contact.ts';
+import { editorApi, editorPage } from './editor.ts';
 import type { Env } from './env.ts';
 import { isCrossSite, json } from './http.ts';
 import { webhook } from './webhook.ts';
@@ -37,6 +40,9 @@ const ROUTES: Record<string, Route> = {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/api/keystatic/')) return editorApi(request, env);
+    if (pathname.startsWith('/keystatic/')) return editorPage(request, env);
+
     const route = ROUTES[pathname];
 
     if (!route) {

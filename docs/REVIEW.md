@@ -25,7 +25,7 @@ locally but waits on an account that does not exist yet.
 | **D-B** Shipping | B1 — destination chosen in the cart | Done. One rate per session, address restricted to that zone |
 | **D-C** Publishing | C1 — GitHub Actions | Done. Running on every pull request and push to `main`; the first run caught a real fault (a typecheck that only worked after a build) |
 | **D-D** Staging | `staging.boldermade.ca`, separate Worker | Done. Deployed 28 November behind Cloudflare Access |
-| **D-E** Editor *(new)* | Local-only; Samantha edits by asking Claude | Done. The deployed Keystatic login was removed with the Cloudflare adapter — see below |
+| **D-E** Editor *(new)* | ~~Local-only; Samantha edits by asking Claude~~ **Reversed the same day:** the editor is on the deployed site again, signed in with GitHub, without the adapter | Built and tested up to GitHub's sign-in page. Signing in and saving need a GitHub App that does not exist yet — see below |
 
 ### Findings
 
@@ -40,7 +40,7 @@ locally but waits on an account that does not exist yet.
 | P1-3 | Staging and production share a Worker | **Done.** `[env.staging]`, own KV, no `GITHUB_REPO` |
 | P1-4 | No inspiration upload; no abuse control | **Done.** Browser-side shrink to JPEG, email attachment, nothing stored. Rate limit (tested), honeypot (tested), Turnstile (wired, needs keys) |
 | P1-5 | Stale data; destructive importer | **Done.** `npm run sync` reads the live shop, reports, and applies with `--write`, keeping repo-owned fields. Two new pieces, sale prices and stock brought in on the 27th |
-| P1-6 | Old dependencies, no tests | **Done.** 71 unit and 85 browser tests. Astro 5 → 7, Keystatic 5 → 6, Stripe 18 → 23; `npm audit` reports nothing. The Cloudflare adapter was removed rather than upgraded |
+| P1-6 | Old dependencies, no tests | **Done.** 77 unit and 93 browser tests. Astro 5 → 7, Keystatic 5 → 6, Stripe 18 → 23; `npm audit` reports nothing. The Cloudflare adapter was removed rather than upgraded |
 | P1-7 | No way to measure the outcome | **Wired.** Optional Cloudflare Web Analytics and Search Console tags. The Search Console property itself is still yours to create, and it should happen before cutover, not after |
 | P1-8 | Copy Samantha has not seen | **Open.** Policies and sizing carry a "Still a draft" tick box she controls; preflight lists them until she unticks it |
 | P1-9 | Nothing has run on real infrastructure | **Still true**, and now the main risk. See below |
@@ -93,10 +93,13 @@ her phone it also means each original photograph — with whatever location data
 the phone recorded — is public from the moment she saves, and stays in history
 after the workflow has stripped the working copy. None of the 79 photos there
 now carries location data (checked). **The repository was made private on 28 November**, which closes this whether
-photos live in git or not. In the assisted-editing flow photos are also shrunk
-and stripped *before* they are committed, so originals no longer enter history.
+photos live in git or not. When Claude adds a photo it is shrunk and stripped
+*before* it is committed. When Samantha adds one in the editor it is committed
+as uploaded and replaced by the workflow a minute later, so that original —
+location data included — stays in history. Keeping the repository private is
+therefore a requirement, not a nicety.
 
-### The editor and the adapter — decided 28 November
+### The editor and the adapter — decided 28 November, twice
 
 Upgrading Astro meant upgrading the Cloudflare adapter from 12 to 14, and from
 13 the adapter runs the dev server and every on-demand route inside
@@ -109,18 +112,44 @@ Rather than work around the adapter, it was removed:
 - The site is a plain static build. `astro build` writes files.
 - The three API endpoints are `worker/index.ts`, written against the Workers
   API and bundled by Wrangler. The handlers are the same code as before.
-- The editor exists only in `npm run dev`.
 
-What that gives up is the browser-based editor on the deployed site
-(Keystatic's GitHub mode), which had been built but never run. Samantha edits
-by asking Claude instead; `CLAUDE.md` holds the rules and
-`src/lib/validate.ts` stops a wrong price or stock value before it is built.
-That check is the reason this is acceptable: without it, an assistant's slip
-would have gone straight to the shop.
+**First decision:** the editor would exist only in `npm run dev`, and Samantha
+would edit by asking Claude.
 
-The trade is one fewer moving part to keep upgraded, against a dependence on
-Claude for routine edits. If that proves wrong in practice, the content model
-is untouched and a hosted editor can be put back.
+**Second decision, the same day:** Samantha should be able to change her own
+site from a screen, as she can on Squarespace, without an assistant in the
+loop. The editor is back on the deployed site — and it turned out not to need
+the adapter at all:
+
+- Its page is a static page like any other (`src/pages/keystatic.astro`). The
+  editor is a browser application; signed in, it reads and commits through
+  GitHub's API directly.
+- The only server part is the sign-in exchange, three requests. Keystatic
+  publishes that handler in a build with no Node dependencies, and
+  `worker/editor.ts` is the short file that calls it. It never touches content.
+- In `npm run dev` the same editor runs with no sign-in against the files in
+  the checkout; that half runs in Node, inside the dev server
+  (`src/integrations/dev-api.ts`).
+
+Asking Claude remains, as the second route.
+
+**What this costs, plainly:**
+
+| | |
+|---|---|
+| A GitHub App to own | Three secrets per Worker, and an app that must stay installed. If either goes, the editor stops and the shop does not notice |
+| Samantha needs a GitHub account | She needed one for the Claude route too |
+| Save publishes | No preview and no "are you sure". The content check is the safety net: a bad save fails the run, deploys nothing, and emails her something unreadable. The forms now refuse the two commonest slips (dollars typed as cents, a stock that is not a number) before Save |
+| The "create a new branch" prompt | The editor offers it when the piece she has open was changed underneath her — by the photo-shrinking commit or a sale. Accepting strands her edits on a branch that is never published. Documented for her and for Fern; not prevented |
+| Her GitHub token is readable by scripts on the shop's own pages | The editor keeps its access token in a cookie on `www.boldermade.ca` that JavaScript can read (it has to: the editor calls GitHub from the browser). A script-injection flaw anywhere on the shop could therefore take a token that can write to this repository, valid for up to eight hours. The shop renders no visitor-supplied text into a page, which is why this is acceptable; if that ever changes, move the editor to its own hostname, where the cookie would be out of the shop's reach |
+| The sign-in does not check GitHub's `state` value on a plain sign-in | Keystatic's handler, not ours. The worst case is someone being signed in as a *different* GitHub account than they expected, which then has no access to the repository |
+| A public GitHub App | Required for a second person to sign in (see DEPLOY.md). It grants nothing to anyone without write access here |
+| 2.7 MB of script, and Google Fonts | Loaded by `/keystatic` only. No shop page references either |
+| Originals in history | See "Photos" above |
+
+**Untested:** everything after GitHub's sign-in page — the exchange with
+GitHub, a save, a photo upload from a phone, the branch prompt.
+[VALIDATION.md](VALIDATION.md) §7 is the script for it.
 
 ### What is still unproven
 
@@ -334,7 +363,7 @@ the Keystatic GitHub login are all untested against the real services.
 | P2-2 | No Content-Security-Policy, though the plan lists one |
 | P2-3 | `src/generated/*.json` is committed and is not regenerated by `npm run dev`, so prices and shipping shown in dev go stale after a CMS edit |
 | P2-4 | Product JSON-LD lacks `shippingDetails` and `hasMerchantReturnPolicy`; Search Console will warn |
-| P2-5 | `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG`, required at build for GitHub mode, appears in none of our docs |
+| P2-5 | `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG`, required at build for GitHub mode, appears in none of our docs *(now in DEPLOY.md and the workflow. Not required to build; it is only used for links to the app's install page)* |
 | P2-6 | The confirmation page says a receipt is on its way; Stripe only sends one if customer emails are enabled in the dashboard |
 | P2-7 | The site uses a text wordmark and a placeholder favicon. Her real logo and favicon are among the un-rescued files |
 | P2-8 | `materials`, `stone` and `care` are empty for all 12 products |

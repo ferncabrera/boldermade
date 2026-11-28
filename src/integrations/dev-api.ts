@@ -5,16 +5,24 @@ import { join } from 'node:path';
 import type { Env, KeyValueStore } from '../../worker/env.ts';
 
 /**
- * Makes /api/checkout, /api/webhook and /api/contact work in `npm run dev`.
+ * Makes everything that is a Worker in production work in `npm run dev`.
  *
- * In production those are a Cloudflare Worker (worker/index.ts). The dev server
- * is Node, so this loads the very same Worker module and calls its `fetch` with
- * a stand-in environment: secrets from `.dev.vars`, and an in-memory store in
- * place of KV. One implementation, two hosts.
+ * The dev server is Node, not Cloudflare. Three things are stood in for:
+ *
+ * 1. /api/checkout, /api/webhook, /api/contact — the very same Worker module
+ *    is loaded and its `fetch` called with a stand-in environment: secrets
+ *    from `.dev.vars`, and an in-memory store in place of KV.
+ *
+ * 2. /api/keystatic/* — the editor's server half. In dev the editor works on
+ *    the files in this checkout, which needs a filesystem, so Keystatic's own
+ *    handler runs here in Node with the real content model.
+ *
+ * 3. /keystatic/<anything> — the editor's inner addresses, all answered with
+ *    the one editor page (the Worker does the same on the deployed site).
  *
  * It is a convenience, not a simulation. Anything about the real runtime —
- * redirects, headers, rate limits, KV persistence — is what `npm run dev:worker`
- * and the browser tests are for.
+ * redirects, headers, rate limits, KV persistence, signing in with GitHub — is
+ * what `npm run dev:worker`, the browser tests and staging are for.
  */
 export function devApi(): AstroIntegration {
   return {
@@ -25,14 +33,34 @@ export function devApi(): AstroIntegration {
 
         server.middlewares.use(async (req, res, next) => {
           const pathname = (req.url ?? '').split('?')[0] ?? '';
-          // /api/keystatic belongs to the editor.
-          if (!pathname.startsWith('/api/') || pathname.startsWith('/api/keystatic')) return next();
+
+          if (pathname.startsWith('/keystatic/')) {
+            req.url = '/keystatic';
+            return next();
+          }
+          if (!pathname.startsWith('/api/')) return next();
 
           try {
-            const worker = (await server.ssrLoadModule('/worker/index.ts')).default as {
-              fetch(request: Request, env: Env): Promise<Response>;
-            };
-            const response = await worker.fetch(await toRequest(req), env);
+            const request = await toRequest(req);
+            let response: Response;
+
+            if (pathname.startsWith('/api/keystatic/')) {
+              const { makeGenericAPIRouteHandler } = (await server.ssrLoadModule(
+                '@keystatic/core/api/generic'
+              )) as typeof import('@keystatic/core/api/generic');
+              const { default: config } = await server.ssrLoadModule('/keystatic.config.ts');
+              const result = await makeGenericAPIRouteHandler({ config, localBaseDirectory: process.cwd() })(request);
+              const headers = new Headers();
+              const pairs = Array.isArray(result.headers) ? result.headers : Object.entries(result.headers ?? {});
+              for (const [name, value] of pairs) headers.append(name, value as string);
+              response = new Response(result.body as BodyInit | null, { status: result.status ?? 200, headers });
+            } else {
+              const worker = (await server.ssrLoadModule('/worker/index.ts')).default as {
+                fetch(request: Request, env: Env): Promise<Response>;
+              };
+              response = await worker.fetch(request, env);
+            }
+
             res.statusCode = response.status;
             response.headers.forEach((value, key) => res.setHeader(key, value));
             res.end(Buffer.from(await response.arrayBuffer()));

@@ -5,7 +5,8 @@ Each step says what you should see.
 
 **What has been run.** Steps 0–5 were run exactly as written on 28 November
 2026 and passed. Step 6 (a real payment in Stripe's sandbox) was run by Fern the
-same day and passed.
+same day and passed. **Step 7 (the editor, signed in with GitHub) has not been
+run by anyone**: it needs the GitHub App, which does not exist yet.
 
 ---
 
@@ -86,8 +87,9 @@ notes on the customs page, the header on one line.
 Content is files under `content/`. There are three ways to change them, and
 they all end in the same place.
 
-**The form-based editor.** Open http://localhost:4321/keystatic. It exists only
-in dev and writes straight to the files in your checkout.
+**The form-based editor.** Open http://localhost:4321/keystatic. This is the
+same editor Samantha uses on the site, except that here there is no sign-in
+and Save writes straight to the files in your checkout instead of committing.
 
 1. **Shop → Pieces → alien ring.** Change the name, Save. `git diff` shows a
    one-line change in `content/products/alien-ring.mdoc`; the page shows the new
@@ -98,6 +100,15 @@ in dev and writes straight to the files in your checkout.
    `git checkout content/ && git clean -fd src/assets/`.
 3. **Site → Site details → Notices.** Add one, Save: it appears in the bar
    across the top of every page. `[words](/contact)` in a notice becomes a link.
+4. **The form's own safety net.** Open alien ring → the *one size — $285* row
+   under *Pricing & stock*. Type `285` as the price and `sold` as the stock.
+   → "Price (cents) must be at least 2000" and "Type unlimited, or a whole
+   number such as 1 or 0." Press Done, then Save: nothing is written
+   (`git status` is clean). Reload to discard.
+
+After a Save, `git diff` shows more than the field you changed: the editor
+rewrites the file in its own style (single quotes, long lines folded, empty
+fields dropped). That is expected and harmless.
 
 **By hand, and the safety net.** Open `content/products/alien-ring.mdoc` and
 change `price: 28500` to `price: 285`, then:
@@ -113,9 +124,9 @@ git checkout content/
 The same check runs before every build and publish, so that mistake cannot
 reach the shop whoever makes it.
 
-**By asking Claude** — how Samantha will do it. [EDITING.md](EDITING.md) is her
+**By asking Claude** — Samantha's second route. [EDITING.md](EDITING.md) is her
 guide and `CLAUDE.md` is what the session reads. This has not been tried with
-her yet, and sending a photo that way is the part to try first.
+her yet.
 
 ---
 
@@ -223,6 +234,43 @@ If step 1 fails with "Could not start checkout", the terminal running
 
 With `RESEND_API_KEY` and `ORDER_NOTIFY_EMAIL` also set, step 2 sends the order
 email, and the forms on `/custom-work` and `/about` deliver.
+
+---
+
+## 7. The editor, signed in — on staging
+
+**Not run yet.** Everything up to GitHub's sign-in page is covered by the
+browser tests (`tests/e2e/editor.spec.ts`); everything after it needs the
+GitHub App from [DEPLOY.md](DEPLOY.md#how-the-shop-is-edited). Set that up,
+then, on `https://staging.boldermade.ca/keystatic`:
+
+1. **Log in with GitHub** → GitHub asks you to authorise the app → you land on
+   the editor's dashboard: *Pieces 14 entries*, the pages, the policies.
+   If you land on "Authorization failed", *Expire user authorization tokens* is
+   off in the app. If you land on a "repository not found" screen, the app is
+   not installed on this repository.
+2. Open a piece, change its lead time, **Save**.
+   → GitHub shows a commit on `main` by you, "Update content/products/…"; the
+   Publish run starts; about three minutes later staging shows the change.
+3. **Add a photo straight from a phone** (the real thing: 4000 px wide, with
+   location on) to a draft piece, and Save.
+   → The commit holds the photo as uploaded. About a minute later a second
+   commit, "Shrink uploaded photos", replaces it. Note how long the Save took
+   on a phone connection.
+4. **The trap.** Without reloading, change the same piece again and Save.
+   → Either it saves (good), or the editor says *"This entry has been updated
+   since it was opened. Create a new branch to save changes."* Cancel and
+   reload. Write down which happened: it decides how loudly
+   [EDITING.md](EDITING.md) has to warn about it.
+5. Type `285` as a price → refused in the form. Then get one past the form:
+   set a *sale* price above the price, Save.
+   → The Publish run fails at "Build", staging does not change, and GitHub
+   emails you. Fix it in the editor and Save: the next run is green.
+6. **As Samantha**, from her own GitHub account, on her phone: steps 1 and 2.
+   This is the check that "Any account" and her Write access are right.
+7. **Log out** (in the menu under your GitHub picture) → back at the
+   sign-in button.
+8. Remove the lead-time change and the draft photo.
 
 ---
 

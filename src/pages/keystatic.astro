@@ -1,0 +1,25 @@
+---
+/**
+ * The page the editor lives on. A bare document — no header, footer or cart —
+ * because the editor is an application of its own.
+ *
+ * It is one static page. The editor's own addresses below it
+ * (/keystatic/collection/products/…) are handled in the browser; the Worker
+ * answers each of them with this same page (worker/editor.ts).
+ */
+import { Editor } from '../components/Editor.tsx';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>bolder — editor</title>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  </head>
+  <body>
+    <Editor client:only="react" />
+  </body>
+</html>

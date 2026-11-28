@@ -27,22 +27,22 @@ Samantha's sign-off on her policies and shipping rates, and cutover.
 
 ```bash
 npm install
-npm run dev        # http://localhost:4321   visual editor at /keystatic (dev only)
+npm run dev        # http://localhost:4321   the editor is at /keystatic, no sign-in needed here
 ```
 
 No accounts or keys are needed. Photos are in the repository.
 
 ```bash
-npm test           # 71 unit tests: pricing, shipping options, stock edits, content rules
-npm run test:e2e   # builds, then 85 browser tests against the real Worker
+npm test           # 77 unit tests: pricing, shipping options, stock edits, content rules
+npm run test:e2e   # builds, then 93 browser tests against the real Worker
 ```
 
 ## How it fits together
 
 ```
  A change to content/ ──► commit to main ──► GitHub Actions
- (Samantha asks Claude;                        check the content (prices, stock, zones)
-  or the local editor)                         typecheck · unit tests
+ (Samantha, in the editor                      check the content (prices, stock, zones)
+  at /keystatic; or Claude)                    typecheck · unit tests
                                                static build · browser tests · preflight
                                                deploy ──► Cloudflare
                                                            static files  +  one small Worker
@@ -55,17 +55,22 @@ npm run test:e2e   # builds, then 85 browser tests against the real Worker
 ```
 
 The site is plain static files; no code runs to serve a page. The Worker runs
-only for the three `/api/` endpoints. There is no framework adapter and no
-admin page on the deployed site.
+only for the three `/api/` endpoints and for the editor's sign-in. There is no
+framework adapter.
+
+The editor at `/keystatic` is one static page. Signed in with GitHub, it reads
+and commits content from the browser straight to this repository; who may do
+that is decided by who has write access here
+([DEPLOY.md](docs/DEPLOY.md#how-the-shop-is-edited)).
 
 | Path | What lives there |
 |---|---|
 | `content/` | Everything Samantha edits: pieces, collections, pages, policies, shipping rates |
 | `src/assets/` | Photographs, exactly as uploaded. Resized at build time |
 | `src/pages/` | Pages. All static |
-| `worker/` | The server: checkout, the Stripe webhook, the forms |
+| `worker/` | The server: checkout, the Stripe webhook, the forms, the editor's sign-in |
 | `src/lib/` | Rules with tests: `checkout.ts`, `stock.ts`, `validate.ts`, `money.ts` |
-| `keystatic.config.ts` | The content model, and the local visual editor built from it |
+| `keystatic.config.ts` | The content model, and the editor's forms built from it |
 | `scripts/` | Squarespace sync, preflight, photo shrinking, redirect check |
 | `tests/` | `unit/` (vitest) and `e2e/` (Playwright) |
 | `.github/workflows/publish.yml` | Check, build and deploy on every push to `main` |
@@ -75,8 +80,10 @@ admin page on the deployed site.
 
 1. **Staging secrets and a sandbox webhook**, then the checkout test on
    staging — [DEPLOY.md](docs/DEPLOY.md), [VALIDATION.md](docs/VALIDATION.md) §6.
-2. **One real try of Samantha's editing flow**, including sending a photo
-   ([EDITING.md](docs/EDITING.md)).
+2. **The editor's sign-in** — a GitHub App and three secrets
+   ([DEPLOY.md](docs/DEPLOY.md#how-the-shop-is-edited)) — then one real try by
+   Samantha, including a photo from her phone
+   ([VALIDATION.md](docs/VALIDATION.md) §7, [EDITING.md](docs/EDITING.md)).
 3. **Samantha's numbers and words** — real shipping rates, lead time on
    made-to-order rings, sign-off on the three policies and the sizing page.
 4. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).

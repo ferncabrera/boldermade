@@ -21,9 +21,11 @@ Everything on this page that can be done before a deploy is done.
 | Deploys | `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are repository secrets |
 | Staging | Cloudflare Access application "bolder staging" already guards `staging.boldermade.ca`; KV namespace created and in `wrangler.toml` |
 | Search | Google Search Console domain property verified under Samantha's Google account, sitemap submitted; Bing imported |
+| The editor's sign-in | **Not done.** A GitHub App, three Worker secrets, and a GitHub account for Samantha with write access — [DEPLOY.md](DEPLOY.md#how-the-shop-is-edited), about 15 minutes |
 
 Still open, in order: staging secrets and a sandbox webhook endpoint
-([DEPLOY.md](DEPLOY.md)) — staging itself is deployed; Stripe branding and whether
+([DEPLOY.md](DEPLOY.md)) — staging itself is deployed; the editor's GitHub App
+(the row above); Stripe branding and whether
 Samantha's home address and phone stay customer-facing in Stripe's public
 details (hers to decide); live keys on cutover day.
 

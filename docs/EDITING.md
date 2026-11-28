@@ -2,18 +2,128 @@
 
 A guide for Samantha. No code, no jargon.
 
-You change the site by **telling Claude what you want**, in your own words.
-Claude makes the change, shows you what customers will see, and publishes it
-when you say so.
+There are two ways to change the site, and you can mix them freely:
+
+- **The editor** — a page of forms where you change things yourself.
+- **Asking Claude** — you say what you want in your own words and it does it.
+
+Either way the change appears on the site **about three minutes** later.
 
 ---
 
-## Where to go
+## The editor
+
+**Where:** `boldermade.ca/keystatic` — bookmark it. (Until the new site is
+live it is at `staging.boldermade.ca/keystatic`.) It works on your phone; a
+laptop is more comfortable for long text.
+
+**Signing in:** press **Log in with GitHub**. Fern sets up the GitHub account
+with you once; after that the editor remembers you.
+
+**What you see:** a list down the side.
+
+| | |
+|---|---|
+| **Pieces** | every ring and pendant: name, photos, price, stock, description |
+| **Collections** | groups of pieces with their own page, like *before the melt sale* |
+| **Shipping rates** | your shipping options, and the places you ship to by quote |
+| **Home page**, **FAQ + About**, **Customs page**, **Contact page**, **Ring sizing page** | the words and photos on each page |
+| **Shipping policy**, **Returns policy**, **Privacy policy** | your policies |
+| **Site details** | logo, email, Instagram, and the notices across the top |
+
+Open something, change it, press **Save** (top right). **Save publishes** —
+there is no separate "go live" button, and no preview.
+
+### Everyday jobs
+
+**Mark something sold.** Normally you don't have to — see *When something
+sells* below. By hand: **Pieces** → the piece → under *Pricing & stock* tap the
+row → **Stock** `0` → **Done** → **Save**.
+
+**Change a price.** Same row. Prices are typed in **cents, with no dollar sign
+and no decimal point**: `28500` is $285.00. If you type `285` by habit the form
+stops you ("must be at least 2000") — that would have been $2.85.
+
+**Put something on sale.** Same row: **Sale price (cents)**, lower than the
+price. The shop shows the old price crossed out. To end the sale, empty that
+box.
+
+**Add a new piece.** **Pieces** → **Add**.
+
+1. **Name** it. The *Web address* fills itself in.
+2. Leave **Status** on *Draft* while you work; nobody can see a draft.
+3. **Photos** → **Add** for each one. The first is the one shown in the shop;
+   drag to reorder. *Describe this photo* is for people who can't see it and
+   for Google Images — say what's in the picture, not the name again.
+4. **Sizing**: one size, any size (made to order), a price per size, or
+   adjustable. The form explains each.
+5. **Pricing & stock** → **Add**. Price in cents. **Stock** is `1` for a
+   one-off, or `unlimited` if you can make it again.
+6. Write the **Description**. **Save**.
+7. When you're happy: **Status** → *Published* → **Save**.
+
+**Photos** can come straight from your phone. They are made smaller for you a
+minute after you save, and the location your phone records in a photo never
+reaches the website.
+
+**A line across the top of every page.** **Site details** → *Notices across
+the top of every page* → **Add**. To make part of it a link, write
+`[the words](/contact)`. Delete the notice to take it down.
+
+**Shipping.** **Shipping rates** → tap an option → change its price (cents
+again), or add a country by its two-letter code (`GB`, `AU`, `DE`). A country
+that isn't in any option can't check out. *Places I ship to by quote only* is
+where the United States sits while shipping there is paused: the cart shows
+your note and gives the customer a button that writes you an email.
+
+**Policies and the sizing page.** Open one and reword it. The **Returns
+policy** also has four one-line versions near the top — they are what shows on
+every product page and beside the Pay button, so if you change the policy,
+change those lines to match. Each policy has a **Still a draft** tick that
+puts a "not final" note on the page; untick it when you're happy.
+
+**FAQ.** **FAQ + About** → *Questions* → tap one to edit, **Add** for a new
+one, drag to reorder.
+
+### Three rules
+
+1. **Never delete a sold piece.** (The bin icon at the top of a piece deletes
+   it.) Set its stock to `0` instead. Sold pieces stay on the site with a Sold
+   badge: they show what you can do, bring in custom requests, and keep the
+   Google traffic they've earned.
+2. **Don't change a piece's Web address once it's published.** People and
+   Google have that address. Rename the piece as much as you like — the
+   address stays put unless you change it yourself.
+3. **If the editor ever offers to "create a new branch", say no.** Press
+   Cancel, reload the page, and make the change again. It happens when
+   something else changed the same piece while you had it open (the site
+   shrinking the photos you just added, or the piece selling). A "branch" is a
+   private copy: what you save there never reaches the shop.
+
+### After you press Save
+
+Give it three minutes, then refresh the site.
+
+If it still hasn't changed, **check your email**. Before anything goes live the
+site checks every price, stock count and shipping rate. If something is off —
+a sale price higher than the price, say — it refuses, **the shop stays exactly
+as it was**, and GitHub emails you a message titled something like *"Run
+failed: Publish"*. It reads like gibberish; that's fine. Either go back to the
+editor and fix what you last changed, or forward the email to Fern, or ask
+Claude *"why didn't my last change publish?"*
+
+Until it's fixed, nothing else you save will appear either — so don't leave
+it.
+
+---
+
+## Asking Claude
+
+Good for anything the forms make tedious ("take 10% off everything in the
+sale"), anything you're unsure how to do, and undoing things.
 
 Open **Claude Code** (claude.ai/code, or the Claude app) and choose the
-**boldermade** project. Fern sets this up with you once.
-
-Then just say it:
+**boldermade** project. Fern sets this up with you once. Then just say it:
 
 > the alien ring sold at the market today, mark it sold
 
@@ -22,29 +132,13 @@ Then just say it:
 > new ring: "moss agate dome", size 7, one of a kind, $260. here are the photos
 > *(attach them)*. description: hand carved, set with a green moss agate…
 
-> shipping to the US is going up to $28
-
 > add a line across the top of the site: holiday orders close Dec 12
 
-> change the first FAQ answer to say customs take 6–8 weeks
+> undo the last change
 
-Claude will tell you what it changed in plain terms — "alien ring will show a
-Sold badge and can't be added to a cart" — and ask before publishing.
-
----
-
-## What to expect
-
-**It takes about three minutes to appear.** After you say "publish it", the
-site checks the change and rebuilds itself. Refresh a few minutes later.
-
-**You can't publish a mistake that breaks the shop.** Before anything goes
-live, the site checks every price, stock count and shipping rate. If something
-is off — a ring priced at $2.85 instead of $285 — it refuses, nothing changes,
-and Claude tells you what to fix.
-
-**Nothing is ever lost.** Every change is kept in a history and can be undone.
-If something looks wrong, say "undo the last change".
+With Claude you say prices in dollars, as normal. It tells you what it changed
+in plain terms — "alien ring will show a Sold badge and can't be added to a
+cart" — and asks before publishing.
 
 ---
 
@@ -53,56 +147,27 @@ If something looks wrong, say "undo the last change".
 **When something sells, you don't have to do anything.** You get an email with
 the piece, the size and the address. A one-off piece is blocked from being
 bought twice straight away, and a few minutes later its page says **Sold** on
-its own. If the email ever says a piece was *"NOT updated on the site"*, just
-tell Claude "mark it sold".
+its own. If the email ever says a piece was *"NOT updated on the site"*, set
+its stock to `0` in the editor, or tell Claude "mark it sold".
 
-**Sold pieces stay on the site**, with a Sold badge. That's deliberate: they
-show what you can do, bring in custom requests, and keep the search traffic
-they've earned.
-
-**Photos.** Send them straight from your phone. They're resized automatically,
-and the location your phone records in a photo is removed before it's saved.
-The first photo you send is the one shown in the shop. Claude writes a short
-description of each photo for Google and for people who can't see it — read
-them over; you know the piece better.
-
-**Sales.** "Put X on sale for $Y" and, later, "end the sale on X". To make a
-sale page like *before the melt sale*, ask for a collection and say which
-pieces go in it.
+**Nothing is ever lost.** Every change is kept in a history and can be undone.
+If something looks wrong, ask Claude or Fern to "undo the last change".
 
 **Custom orders.** Don't make a shop listing. Agree the price by email, then in
 the **Stripe dashboard** → **Payment links** → **New**, enter the amount and a
 name like "Custom ring — Debbie", and send the link. It works from your phone.
+The same goes for an order to a country you ship to by quote: reply with the
+shipping price and a payment link for the total.
 
 **Orders, refunds and addresses** live in **Stripe**, not on the website. Put
 the Stripe app on your phone for a ping when something sells. Stripe emails the
 customer their receipt.
-
-**Shipping.** Your shipping options are the ones you had on Squarespace:
-customers choose their country (and province, in Canada), see the options for
-where they live, and pick one. Ask Claude to change a price, add a country to an
-option, or add a new option. A country that isn't covered can't check out.
-
-**Countries you ship to by quote.** The United States is set up this way while
-shipping there is paused: the cart won't take the order, shows your note, and
-gives the customer a button that writes you an email listing what they want.
-You reply with a price and a Stripe payment link. To pause or un-pause a
-country, just say so.
-
-**The bar across the top.** "Add a notice that says…" puts a line across the
-top of every page; it can include a link. "Take the notice down" removes it.
-
-**Policies.** The returns, shipping and privacy pages and the sizing guide are
-yours to reword: "change the returns window to 30 days", "sale pieces can be
-returned for store credit". The returns policy also has a one-line version that
-shows on every product page and beside the Pay button — Claude changes those to
-match. The pages carry a "not signed off yet" note until you say "these are
-approved".
 
 ---
 
 ## If something looks wrong
 
 1. Wait five minutes and refresh.
-2. Ask Claude: "did my last change publish?"
-3. Tell Fern what you were doing.
+2. Check your email for a message from GitHub (see *After you press Save*).
+3. Ask Claude: "did my last change publish?"
+4. Tell Fern what you were doing.

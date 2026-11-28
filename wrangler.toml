@@ -20,8 +20,9 @@ html_handling = "drop-trailing-slash"
 # 404 status.
 not_found_handling = "404-page"
 # The site is static files, served without running any code. The Worker runs
-# for the API only, so page views never count against the request allowance.
-run_worker_first = ["/api/*"]
+# for the API and for the editor's inner addresses only, so page views never
+# count against the request allowance.
+run_worker_first = ["/api/*", "/keystatic/*"]
 
 # Runtime sold-out guard for finite-stock variants (see MIGRATION_PLAN §7.4).
 # Best-effort only: KV is eventually consistent.
@@ -48,7 +49,10 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 #   RESEND_API_KEY, ORDER_NOTIFY_EMAIL         order and form emails
 #   GITHUB_TOKEN                               lets a sale mark the piece sold on the site
 #   TURNSTILE_SECRET_KEY                       spam check on the forms
-#   KEYSTATIC_SECRET, KEYSTATIC_GITHUB_CLIENT_ID, KEYSTATIC_GITHUB_CLIENT_SECRET   CMS login
+#   KEYSTATIC_GITHUB_CLIENT_ID, KEYSTATIC_GITHUB_CLIENT_SECRET, KEYSTATIC_SECRET
+#                                              the editor's sign-in (docs/DEPLOY.md);
+#                                              without them /keystatic shows a sign-in
+#                                              button that answers "not set up yet"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
