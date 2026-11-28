@@ -26,7 +26,9 @@ interface Route {
   sameSiteOnly: boolean;
 }
 
-export const ROUTES: Record<string, Route> = {
+// Not exported: Cloudflare treats every named export of this file as another
+// entry point into the Worker.
+const ROUTES: Record<string, Route> = {
   '/api/checkout': { handler: checkout, sameSiteOnly: true },
   '/api/contact': { handler: contact, sameSiteOnly: true },
   '/api/webhook': { handler: webhook, sameSiteOnly: false },
