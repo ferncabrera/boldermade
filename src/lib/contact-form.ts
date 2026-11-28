@@ -8,6 +8,8 @@
  * They travel as email attachments — nothing is stored on our side.
  */
 
+import { track } from './analytics.ts';
+
 export const MAX_PHOTOS = 3;
 const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.82;
@@ -83,6 +85,10 @@ export function wireContactForm(form: HTMLFormElement): void {
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !body.ok) throw new Error(body.error || 'Could not send that.');
+
+      // "quote" when the form was opened from the cart's ask-for-a-quote button.
+      const quote = new URLSearchParams(location.search).has('quote');
+      track('generate_lead', { form_name: quote ? 'shipping quote' : payload.kind === 'custom' ? 'custom request' : 'message' });
 
       form.reset();
       (window as any).turnstile?.reset?.();

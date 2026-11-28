@@ -10,7 +10,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, checkout, forms, editor, tests | ✅ 77 unit + 93 browser tests pass, locally and on GitHub |
+| Site, checkout, forms, editor, tests | ✅ 82 unit + 100 browser tests pass, locally and on GitHub |
 | Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
@@ -62,7 +62,8 @@ Before cutover it stays unset. Setting it to `production` is part of cutover.
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | deploying |
 | Variable | `DEPLOY_TARGET` | see above |
 | Variable, optional | `PUBLIC_TURNSTILE_SITE_KEY` | spam check on the forms |
-| Variable, optional | `PUBLIC_CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics (production builds only) |
+| Variable, optional | `PUBLIC_CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics (production builds only) — [Analytics](#analytics) |
+| Variable, optional | `PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 (production builds only) — read [Analytics](#analytics) first |
 | Variable, optional | `PUBLIC_GSC_VERIFICATION` | Search Console, if you verify by meta tag rather than DNS |
 | Variable, optional | `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` | the editor's GitHub App, by the name in its address; only used to link to its install page |
 
@@ -217,6 +218,87 @@ Account creation is in [ACCOUNTS.md](ACCOUNTS.md). On the technical side:
 Order emails are a convenience on top of Stripe's own notifications, which she
 should also switch on. If Resend is down, the sale and the stock update still
 happen.
+
+---
+
+## Analytics
+
+What Squarespace showed in one place now comes from four, each better at its
+part. All are free. None is switched on yet.
+
+| Squarespace panel | Now | Needs |
+|---|---|---|
+| Sales, revenue, orders, refunds | **Stripe** dashboard and phone app — the record of what was actually paid | nothing; it is on |
+| Search keywords | **Google Search Console** | nothing; verified, under Samantha's Google account |
+| Traffic, sources, countries, devices, popular pages | **Cloudflare Web Analytics** — no cookies, counts every visitor | a token (below) |
+| Purchase funnel, sales by product, traffic → sales, form conversions | **Google Analytics 4** | a measurement ID (below), and a decision about cookies |
+
+Both site tags are left out of staging builds, the editor's page, and the test
+browser, so only real visits to the real shop are counted.
+
+### Cloudflare Web Analytics — recommended, no trade-off
+
+1. Cloudflare dashboard → Analytics & Logs → **Web Analytics** → Add a site →
+   `www.boldermade.ca`. If it offers to add its script automatically, decline:
+   the site adds it itself, and both would count every visit twice.
+2. Copy the **token** from the snippet it shows.
+3. Repository variable `PUBLIC_CF_ANALYTICS_TOKEN` = that token. It is in every
+   page from the next publish after `DEPLOY_TARGET` is `production`.
+
+To let Samantha see it without the rest of the Cloudflare account: Manage
+Account → Members → invite her with the read-only *Analytics* role.
+
+### Google Analytics 4 — optional; read the trade-off first
+
+**What it adds:** the path from looking at a piece to buying it. The shop
+reports five moments (`src/lib/analytics.ts`): a piece viewed, added to or
+removed from the cart, checkout begun, purchase, and a form sent. In GA4 those
+fill *Reports → Monetization* (what was viewed, carted and bought, revenue by
+piece, the purchase journey) with no further setup.
+
+**What it costs:** Google Analytics sets cookies. The site has no cookie
+banner, and the privacy policy used to say "no tracking cookies". So:
+
+- Where the law asks for a yes before an analytics cookie — the EU and EEA,
+  the UK, Switzerland and Quebec — the answer is fixed at "no": no cookie is
+  set, Google gets page views it cannot join into visits, and those visitors
+  are close to invisible in GA4. Cloudflare Web Analytics still counts them.
+  The list is `CONSENT_FIRST_REGIONS` in `src/lib/analytics-config.ts`.
+- Everywhere else (the rest of Canada, the US, Australia…) the cookies are set
+  without asking. Advertising features and Google Signals are off.
+- The privacy page writes its own Analytics section from what is switched on,
+  so it stays true either way. Samantha should read it once GA is on.
+
+I am not a lawyer, and "Quebec needs a yes first" is a cautious reading of Law
+25, not advice. If she wants those visitors counted properly, the next step is
+a consent banner; if she would rather set no cookies at all, leave GA4 off —
+Cloudflare plus Stripe already answers "how many came, and what sold".
+
+**To switch it on:**
+
+1. analytics.google.com, **signed in as Samantha** (the account that owns
+   Search Console) → create an account and a property `bolder`: time zone
+   Toronto, currency CAD → a **Web** data stream for `https://www.boldermade.ca`.
+   Leave *Enhanced measurement* on.
+2. Copy the **Measurement ID** (`G-…`) → repository variable
+   `PUBLIC_GA_MEASUREMENT_ID`. A value that is not of that form is ignored, with
+   a warning in the build log.
+3. In the property's Admin (menu names move; these are where they were):
+   - *Data streams → the stream → Configure tag settings → List unwanted
+     referrals*: add `checkout.stripe.com`. Otherwise every sale is credited to
+     Stripe instead of to wherever the customer came from.
+   - *Data retention*: 14 months instead of the default 2.
+   - *Product links → Search Console links*: link the property.
+   - Leave *Google Signals* off.
+4. After the next publish: open the shop, look at a piece, add it to the cart.
+   GA4 → Reports → **Realtime** shows `view_item` and `add_to_cart` within a
+   minute.
+
+**How far to trust its sales figure:** a purchase is reported by the customer's
+browser when Stripe sends them back to the thank-you page. A customer who
+closes the tab on Stripe's receipt, or blocks analytics, is a sale GA4 never
+hears about. **Stripe is the record of money; GA4 is for proportions** — which
+pieces get looked at, and where buyers come from.
 
 ---
 
@@ -375,6 +457,7 @@ the holiday season; a quiet weekday morning.
 - [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`, the three `KEYSTATIC_*`)
 - [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
 - [ ] Search Console property verified by DNS; current rankings exported as a baseline
+- [ ] Analytics decided and its variable(s) set ([Analytics](#analytics)); preflight warns while a production build counts no visits
 - [ ] Samantha has signed in to the editor on staging and made a change herself — including one with a photo from her phone — and watched it appear
 - [ ] She has also made one change by asking Claude, so she knows the second route
 

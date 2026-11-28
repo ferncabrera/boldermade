@@ -19,8 +19,14 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'off',
-    // Set PW_CHROMIUM to use a browser that is already installed.
-    launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
+    launchOptions: {
+      // Set PW_CHROMIUM to use a browser that is already installed.
+      ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+      // The test browser can reach this machine and nothing else. A production
+      // build carries real analytics tags; without this, every publish would
+      // report the tests' page views and pretend purchases as real ones.
+      args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
+    },
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

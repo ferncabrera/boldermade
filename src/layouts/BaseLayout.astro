@@ -7,6 +7,7 @@ import { getPublishedProducts } from '../lib/catalog.ts';
 import { getHome } from '../lib/content.ts';
 import { socialImage } from '../lib/assets.ts';
 import { safeJson } from '../lib/html.ts';
+import { CLOUDFLARE_TOKEN, CONSENT_FIRST_REGIONS, GA_MEASUREMENT_ID } from '../lib/analytics-config.ts';
 import { buildSeo, canonical, organizationLd, websiteLd, type SeoInput } from '../lib/seo.ts';
 
 interface Props extends SeoInput {
@@ -33,9 +34,10 @@ const noindex = seo.noindex || process.env.NOINDEX === '1';
 const structured = [organizationLd(), websiteLd(), ...jsonLd];
 
 /* Optional, and only ever on the real site — staging traffic is not traffic.
-   Both are public values, set as build-time variables (docs/DEPLOY.md). */
+   All are public values, set as build-time variables (docs/DEPLOY.md). */
 const live = process.env.NOINDEX !== '1';
-const analyticsToken = live ? import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN : undefined;
+const analyticsToken = CLOUDFLARE_TOKEN;
+const gaId = GA_MEASUREMENT_ID;
 const searchConsole = live ? import.meta.env.PUBLIC_GSC_VERIFICATION : undefined;
 ---
 
@@ -70,6 +72,24 @@ const searchConsole = live ? import.meta.env.PUBLIC_GSC_VERIFICATION : undefined
     {structured.map((ld) => (
       <script is:inline type="application/ld+json" set:html={safeJson(ld)} />
     ))}
+
+    {/* Google Analytics, when a measurement ID is set. The first script decides
+        what Google may store BEFORE Google's own script is fetched:
+        advertising never; an analytics cookie everywhere except where the law
+        asks for a yes first (src/lib/analytics-config.ts). The shop's own
+        events are sent from src/lib/analytics.ts. */}
+    {gaId && (
+      <script is:inline define:vars={{ gaId, consentFirst: CONSENT_FIRST_REGIONS }}>
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        const never = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
+        window.gtag('consent', 'default', { ...never, analytics_storage: 'granted' });
+        window.gtag('consent', 'default', { ...never, analytics_storage: 'denied', region: consentFirst });
+        window.gtag('js', new Date());
+        window.gtag('config', gaId, { allow_google_signals: false, allow_ad_personalization_signals: false });
+      </script>
+    )}
+    {gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} />}
   </head>
 
   <body>

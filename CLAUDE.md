@@ -108,6 +108,9 @@ appear.
   import the pure modules in `src/lib/` (`checkout.ts`, `stock.ts`, …) and
   `src/generated/*.json`, never `catalog.ts`, `content.ts` or `assets.ts`.
 - `src/generated/` is written by `build:catalog`. Do not edit or commit it.
+- Analytics goes through `track()` in `src/lib/analytics.ts`; never load an
+  analytics or advertising script any other way. The privacy page describes
+  what `src/lib/analytics-config.ts` switches on.
 - The editor at `/keystatic` is built from `keystatic.config.ts`. In
   `npm run dev` it saves to the files in the checkout. On the deployed site it
   signs in with GitHub and each Save is a commit to `main`; the Worker's only
