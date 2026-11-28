@@ -1,0 +1,65 @@
+---
+/** The body of /shop and of every collection page: heading, collection tabs, grid. */
+import type { Product, ShopCollection } from '../lib/catalog.ts';
+import ProductGrid from './ProductGrid.astro';
+
+interface Props {
+  heading: string;
+  eyebrow?: string;
+  intro?: string;
+  products: Product[];
+  collections: ShopCollection[];
+  /** Slug of the collection being shown; undefined on /shop. */
+  current?: string;
+}
+
+const { heading, eyebrow, intro, products, collections, current } = Astro.props;
+const available = products.filter((p) => !p.soldOut).length;
+---
+
+<div class="container container--wide section">
+  <header class="listing-head">
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    <h1>{heading}</h1>
+    {intro && <p class="listing-head__intro">{intro}</p>}
+    <p class="listing-head__count">
+      {available} {available === 1 ? 'piece' : 'pieces'} available. Sold pieces stay up as an archive —
+      for something similar, <a href="/custom-work">ask about a custom</a>.
+    </p>
+  </header>
+
+  {collections.length > 0 && (
+    <nav class="tabs" aria-label="Collections">
+      <a href="/shop" class:list={['tabs__link', !current && 'is-active']} aria-current={!current ? 'page' : undefined}>All</a>
+      {collections.map((c) => (
+        <a
+          href={`/shop/${c.slug}`}
+          class:list={['tabs__link', current === c.slug && 'is-active']}
+          aria-current={current === c.slug ? 'page' : undefined}
+        >
+          {c.title}
+        </a>
+      ))}
+    </nav>
+  )}
+
+  {products.length > 0 ? <ProductGrid products={products} /> : <p>Nothing here right now.</p>}
+</div>
+
+<style>
+  .listing-head { display: grid; gap: var(--s-2); max-width: var(--w-prose); margin-bottom: var(--s-5); }
+  .listing-head__count { color: var(--c-text-muted); font-size: var(--t-sm); }
+  .listing-head__count a { text-decoration: underline; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-6); }
+  .tabs__link {
+    padding: var(--s-2) var(--s-4);
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--r-full);
+    font-size: var(--t-sm);
+    text-decoration: none;
+    color: var(--c-text);
+  }
+  .tabs__link:hover { border-color: var(--c-text-strong); }
+  .tabs__link.is-active { background: var(--c-action-bg); border-color: var(--c-action-bg); color: var(--c-action-fg); }
+</style>

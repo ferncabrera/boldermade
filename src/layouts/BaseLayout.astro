@@ -4,7 +4,8 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
 import { getPublishedProducts } from '../lib/catalog.ts';
-import { imgUrl } from '../lib/images.ts';
+import { getHome } from '../lib/content.ts';
+import { socialImage } from '../lib/assets.ts';
 import { safeJson } from '../lib/html.ts';
 import { buildSeo, canonical, organizationLd, websiteLd, type SeoInput } from '../lib/seo.ts';
 
@@ -14,13 +15,14 @@ interface Props extends SeoInput {
 
 const { jsonLd = [], ...seoInput } = Astro.props;
 
-/* Pages without a photo of their own share the first purchasable ring's cover.
-   A real photograph beats a generic card, and it cannot point at a file that
-   does not exist — which a static /og-default.jpg did, on eleven pages. */
-const featured = (await getPublishedProducts()).find((p) => !p.soldOut && p.images[0]);
-const fallbackImage = featured?.images[0]
-  ? { url: canonical(imgUrl(featured.images[0].key, 1200)), alt: featured.images[0].alt }
-  : undefined;
+/* Pages without a photo of their own share the home hero, or failing that the
+   first purchasable piece. A real photograph beats a generic card, and it
+   cannot point at a file that does not exist. */
+const shareable =
+  (await getHome()).heroImage ??
+  (await getPublishedProducts()).find((p) => !p.soldOut && p.images[0])?.images[0];
+const shareUrl = shareable ? await socialImage(shareable.src) : '';
+const fallbackImage = shareUrl ? { url: canonical(shareUrl), alt: shareable!.alt } : undefined;
 
 const seo = buildSeo(seoInput, fallbackImage);
 

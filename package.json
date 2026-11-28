@@ -10,14 +10,16 @@
     "deploy": "npm run build && npm run preflight && wrangler deploy",
     "check": "astro check",
     "typecheck": "tsc --noEmit",
-    "import:products": "node --experimental-strip-types scripts/import-products.ts",
-    "verify:redirects": "node --experimental-strip-types scripts/verify-redirects.ts",
-    "audit:alt": "node --experimental-strip-types scripts/audit-alt.ts",
-    "preflight": "node --experimental-strip-types scripts/preflight.ts",
-    "fetch:images": "node --experimental-strip-types scripts/fetch-images.ts",
-    "upload:images": "bash scripts/upload-images.sh",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test",
+    "test:all": "npm run typecheck && npm test && npm run test:e2e",
+    "sync": "node --experimental-strip-types scripts/sync-squarespace.ts",
     "build:catalog": "node --experimental-strip-types scripts/build-catalog.ts",
+    "prepare": "npm run build:catalog",
+    "predev": "npm run build:catalog",
     "prebuild": "npm run build:catalog",
+    "preflight": "node --experimental-strip-types scripts/preflight.ts",
+    "verify:redirects": "node --experimental-strip-types scripts/verify-redirects.ts",
     "build:staging": "NOINDEX=1 npm run build",
     "deploy:staging": "npm run build:staging && NOINDEX=1 npm run preflight && wrangler deploy",
     "dev:worker": "npm run build && wrangler dev",
@@ -35,14 +37,17 @@
     "nanostores": "^0.11.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "stripe": "^18.5.0"
+    "stripe": "^18.5.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
+    "@playwright/test": "^1.63.0",
     "@types/node": "^22.18.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^5.9.2",
+    "vitest": "^5.1.2",
     "wrangler": "^4.131.1"
   }
 }

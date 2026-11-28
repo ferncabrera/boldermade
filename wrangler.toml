@@ -17,21 +17,29 @@ binding = "ASSETS"
 # turns each legacy 301 into a two-hop chain. Verified with `wrangler dev`.
 html_handling = "drop-trailing-slash"
 
-# Product photography. Originals live here; /img/* resizes on demand.
-[[r2_buckets]]
-binding = "IMAGES"
-bucket_name = "boldermade-images"
-
 # Runtime sold-out guard for finite-stock variants (see MIGRATION_PLAN §7.4).
 # Best-effort only: KV is eventually consistent.
 [[kv_namespaces]]
 binding = "SOLD"
 id = "2a050794a499463d95f1d5674f940242"
 
-[vars]
-PUBLIC_SITE_URL = "https://www.boldermade.ca"
-PUBLIC_CURRENCY = "cad"
+# Per-IP limit on the contact forms: 5 submissions a minute.
+[[ratelimits]]
+name = "CONTACT_LIMITER"
+namespace_id = "1001"
 
-# Secrets (set via `wrangler secret put`, never committed):
-#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RESEND_API_KEY,
-#   KEYSTATIC_SECRET, KEYSTATIC_GITHUB_CLIENT_ID, KEYSTATIC_GITHUB_CLIENT_SECRET
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+[vars]
+GITHUB_REPO = "ferncabrera/boldermade"
+GITHUB_BRANCH = "main"
+MAIL_FROM = "bolder <orders@boldermade.ca>"
+
+# Secrets — set with `wrangler secret put <NAME>`, never committed:
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET   checkout and the paid-order webhook
+#   RESEND_API_KEY, ORDER_NOTIFY_EMAIL         order and form emails
+#   GITHUB_TOKEN                               lets a sale mark the piece sold on the site
+#   TURNSTILE_SECRET_KEY                       spam check on the forms
+#   KEYSTATIC_SECRET, KEYSTATIC_GITHUB_CLIENT_ID, KEYSTATIC_GITHUB_CLIENT_SECRET   CMS login

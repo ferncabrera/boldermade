@@ -6,8 +6,9 @@ import Price from '../../../components/Price.astro';
 import Badge from '../../../components/Badge.astro';
 import ProductGrid from '../../../components/ProductGrid.astro';
 import { getPublishedProducts, type Product } from '../../../lib/catalog.ts';
+import { paragraphs } from '../../../lib/content.ts';
+import { socialImage } from '../../../lib/assets.ts';
 import { breadcrumbLd, productLd, canonical } from '../../../lib/seo.ts';
-import { imgUrl } from '../../../lib/images.ts';
 
 export async function getStaticPaths() {
   const products = await getPublishedProducts();
@@ -27,30 +28,33 @@ const cheapest = product.variants.reduce(
 const priceVaries = new Set(product.variants.map((v) => v.effectivePrice)).size > 1;
 const related = all.filter((p) => p.slug !== product.slug && !p.soldOut).slice(0, 4);
 
-const ogImage = product.images[0] ? canonical(imgUrl(product.images[0].key, 1200)) : undefined;
+const shareImages = (await Promise.all(product.images.map((i) => socialImage(i.src))))
+  .filter(Boolean)
+  .map((url) => canonical(url));
 
+const path = `/shop/p/${product.slug}`;
 const jsonLd = [
   breadcrumbLd([
     { name: 'Home', path: '/' },
     { name: 'Shop', path: '/shop' },
-    { name: product.displayTitle, path: `/shop/p/${product.slug}` },
+    { name: product.displayTitle, path },
   ]),
-  productLd(product, product.images.map((i) => canonical(imgUrl(i.key, 1200)))),
+  productLd(product, shareImages),
 ];
 
 const sizeLabel =
   product.sizing === 'fixed' && product.fixedSize
     ? `Size ${product.fixedSize}`
     : product.sizing === 'adjustable' && product.sizeRange
-      ? `Adjustable ${product.sizeRange}`
+      ? `Adjustable, ${product.sizeRange}`
       : null;
 ---
 
 <BaseLayout
   title={product.seoTitle}
   description={product.seoDescription}
-  path={`/shop/p/${product.slug}`}
-  image={ogImage}
+  path={path}
+  image={shareImages[0]}
   imageAlt={product.images[0]?.alt}
   type="product"
   jsonLd={jsonLd}
@@ -68,6 +72,7 @@ const sizeLabel =
       <div class="pdp__info">
         <div class="pdp__flags">
           {product.soldOut && <Badge tone="sold">Sold</Badge>}
+          {!product.soldOut && cheapest.onSale && <Badge tone="sale">Sale</Badge>}
           {product.madeToOrder && <Badge tone="made">Made to order</Badge>}
           {product.oneOfAKind && !product.soldOut && <Badge tone="neutral">One of a kind</Badge>}
         </div>
@@ -83,27 +88,21 @@ const sizeLabel =
 
         {sizeLabel && <p class="pdp__size">{sizeLabel}</p>}
 
-        {product.descriptionHtml && (
-          <div class="prose pdp__desc" set:html={product.descriptionHtml} />
-        )}
+        {product.descriptionHtml && <div class="prose pdp__desc" set:html={product.descriptionHtml} />}
 
         <AddToCart product={product} />
 
         <dl class="meta-list pdp__meta">
-          {product.leadTime && (
-            <div><dt>Lead time</dt><dd>{product.leadTime}</dd></div>
-          )}
+          {product.leadTime && <div><dt>Lead time</dt><dd>{product.leadTime}</dd></div>}
           {product.stone && <div><dt>Stone</dt><dd>{product.stone}</dd></div>}
-          {product.materials.length > 0 && (
-            <div><dt>Materials</dt><dd>{product.materials.join(', ')}</dd></div>
-          )}
-          <div><dt>Shipping</dt><dd>Worldwide. Calculated at checkout.</dd></div>
+          {product.materials.length > 0 && <div><dt>Materials</dt><dd>{product.materials.join(', ')}</dd></div>}
+          <div><dt>Shipping</dt><dd>Worldwide. <a href="/policies/shipping">Rates and timing</a></dd></div>
         </dl>
 
-        {product.careHtml && (
+        {product.care && (
           <details class="pdp__care">
             <summary>Care</summary>
-            <div class="prose" set:html={product.careHtml} />
+            <div class="prose">{paragraphs(product.care).map((p) => <p>{p}</p>)}</div>
           </details>
         )}
       </div>
@@ -133,11 +132,13 @@ const sizeLabel =
 
   .pdp__info { display: grid; gap: var(--s-4); position: sticky; top: 5.5rem; }
   .pdp__flags { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .pdp__flags:empty { display: none; }
   .pdp__title { font-size: var(--t-xl); }
   .pdp__size { margin: 0; color: var(--c-text-muted); font-size: var(--t-sm); }
   .pdp__desc { margin-block: var(--s-2); }
 
   .pdp__meta > div:last-child { border-bottom: 1px solid var(--c-border); }
+  .pdp__meta a { text-decoration: underline; }
 
   .pdp__care summary { cursor: pointer; font-size: var(--t-sm); color: var(--c-text-strong); }
   .pdp__care[open] summary { margin-bottom: var(--s-3); }

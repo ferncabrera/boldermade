@@ -1,7 +1,8 @@
 ---
 import { getPublishedProducts } from '../lib/catalog.ts';
-import { imgUrl } from '../lib/images.ts';
+import { thumbnail } from '../lib/assets.ts';
 import { safeJson } from '../lib/html.ts';
+import { SHIPPING } from '../lib/shipping.ts';
 
 /* The cart stores only {slug, size, qty}. To render names, photos and prices
    the drawer needs a small lookup table, shipped as inert JSON. It is DISPLAY
@@ -13,19 +14,23 @@ import { safeJson } from '../lib/html.ts';
    same way /api/checkout does. */
 const products = await getPublishedProducts();
 const lookup = Object.fromEntries(
-  products.map((p) => [
+  await Promise.all(products.map(async (p) => [
     p.slug,
     {
       title: p.displayTitle,
-      image: p.images[0] ? imgUrl(p.images[0].key, 160) : '',
+      image: await thumbnail(p.images[0]?.src, 160),
       alt: p.images[0]?.alt ?? '',
       sizing: p.sizing,
       variants: Object.fromEntries(
         p.variants.map((v) => [v.size, { price: v.effectivePrice, stock: v.stock }])
       ),
     },
-  ])
+  ] as const))
 );
+
+/* Destination is chosen HERE, before Stripe, because hosted Checkout cannot tie
+   a shipping rate to an address — see src/lib/checkout.ts. */
+const zones = SHIPPING.zones.map((z) => ({ label: z.label, countries: z.countries, rate: z.rate }));
 ---
 
 <div class="drawer" data-cart-drawer hidden>
@@ -41,18 +46,27 @@ const lookup = Object.fromEntries(
     <div class="drawer__body" data-cart-body></div>
 
     <footer class="drawer__foot" data-cart-foot hidden>
-      <div class="drawer__total">
-        <span>Subtotal</span>
-        <strong data-cart-total>$0</strong>
+      <div class="field drawer__ship">
+        <label class="field__label" for="cart-country">Shipping to</label>
+        <select class="select" id="cart-country" data-cart-country>
+          <option value="">Choose a country</option>
+        </select>
+        <p class="field__help">Not listed? <a href="/contact">Let me know</a> and I’ll add it.</p>
       </div>
-      <p class="drawer__note">Shipping is added at checkout. Prices in CAD.</p>
+
+      <dl class="drawer__sums">
+        <div><dt>Subtotal</dt><dd data-cart-subtotal>$0</dd></div>
+        <div><dt>Shipping</dt><dd data-cart-shipping>—</dd></div>
+        <div class="drawer__grand"><dt>Total</dt><dd data-cart-total>$0</dd></div>
+      </dl>
+      <p class="drawer__note">Prices in CAD.</p>
       <button type="button" class="btn btn--primary btn--block btn--lg" data-cart-checkout>Checkout</button>
       <p class="drawer__error" data-cart-error hidden role="alert"></p>
     </footer>
   </aside>
 </div>
 
-<script is:inline type="application/json" id="bolder-catalog" set:html={safeJson(lookup)} />
+<script is:inline type="application/json" id="bolder-catalog" set:html={safeJson({ pieces: lookup, zones })} />
 
 <script>
   import { $cart, $cartOpen, setQty, removeFromCart, type CartLine } from '../lib/cart.ts';
@@ -71,13 +85,38 @@ const lookup = Object.fromEntries(
   const body = drawer.querySelector<HTMLElement>('[data-cart-body]')!;
   const foot = drawer.querySelector<HTMLElement>('[data-cart-foot]')!;
   const notice = drawer.querySelector<HTMLElement>('[data-cart-notice]')!;
+  const subtotalEl = drawer.querySelector<HTMLElement>('[data-cart-subtotal]')!;
+  const shippingEl = drawer.querySelector<HTMLElement>('[data-cart-shipping]')!;
   const totalEl = drawer.querySelector<HTMLElement>('[data-cart-total]')!;
+  const countryEl = drawer.querySelector<HTMLSelectElement>('[data-cart-country]')!;
   const errorEl = drawer.querySelector<HTMLElement>('[data-cart-error]')!;
   const checkoutBtn = drawer.querySelector<HTMLButtonElement>('[data-cart-checkout]')!;
 
-  const catalog: Record<string, Entry> = JSON.parse(
-    document.getElementById('bolder-catalog')?.textContent || '{}'
+  interface ZoneInfo { label: string; countries: string[]; rate: number }
+  const data: { pieces: Record<string, Entry>; zones: ZoneInfo[] } = JSON.parse(
+    document.getElementById('bolder-catalog')?.textContent || '{"pieces":{},"zones":[]}'
   );
+  const catalog = data.pieces;
+
+  /* ---- destination: decides the one shipping rate Stripe will be given ---- */
+  const COUNTRY_KEY = 'bolder.country';
+  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  const zoneOf = (code: string) => data.zones.find((z) => z.countries.includes(code));
+
+  for (const code of data.zones.flatMap((z) => z.countries).sort((a, b) => (names.of(a) ?? a).localeCompare(names.of(b) ?? b))) {
+    countryEl.add(new Option(names.of(code) ?? code, code));
+  }
+
+  const remembered = (() => { try { return localStorage.getItem(COUNTRY_KEY) ?? ''; } catch { return ''; } })();
+  // A sensible first guess from the browser's locale; the customer can change it.
+  const guessed = (navigator.language.split('-')[1] ?? '').toUpperCase();
+  countryEl.value = zoneOf(remembered) ? remembered : zoneOf(guessed) ? guessed : '';
+
+  countryEl.addEventListener('change', () => {
+    try { localStorage.setItem(COUNTRY_KEY, countryEl.value); } catch { /* private mode */ }
+    errorEl.hidden = true;
+    render($cart.get());
+  });
 
   const money = new Intl.NumberFormat('en-CA', {
     style: 'currency',
@@ -149,7 +188,10 @@ const lookup = Object.fromEntries(
       })
       .join('');
 
-    totalEl.textContent = formatPrice(total);
+    const zone = zoneOf(countryEl.value);
+    subtotalEl.textContent = formatPrice(total);
+    shippingEl.textContent = zone ? formatPrice(zone.rate) : 'Choose a country';
+    totalEl.textContent = formatPrice(total + (zone?.rate ?? 0));
     foot.hidden = false;
   }
 
@@ -177,7 +219,7 @@ const lookup = Object.fromEntries(
   drawer.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') return $cartOpen.set(false);
     if (e.key !== 'Tab') return;
-    const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]')];
+    const focusable = [...panel.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], select')];
     if (!focusable.length) return;
     const first = focusable[0]!;
     const last = focusable[focusable.length - 1]!;
@@ -206,6 +248,12 @@ const lookup = Object.fromEntries(
   checkoutBtn.addEventListener('click', async () => {
     const lines = $cart.get();
     if (!lines.length) return;
+    if (!countryEl.value) {
+      errorEl.textContent = 'Please choose where your order is shipping to.';
+      errorEl.hidden = false;
+      countryEl.focus();
+      return;
+    }
     checkoutBtn.disabled = true;
     checkoutBtn.textContent = 'Redirecting…';
     errorEl.hidden = true;
@@ -214,7 +262,7 @@ const lookup = Object.fromEntries(
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ items: lines }),
+        body: JSON.stringify({ items: lines, country: countryEl.value }),
       });
       const data = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !data.url) throw new Error(data.error || 'Checkout is unavailable right now.');
@@ -284,14 +332,20 @@ const lookup = Object.fromEntries(
   .drawer__body { flex: 1; overflow-y: auto; padding: 0 var(--s-5); }
 
   .drawer__foot { padding: var(--s-4) var(--s-5) var(--s-5); border-top: 1px solid var(--c-border); }
-  .drawer__total {
-    display: flex;
-    justify-content: space-between;
+  .drawer__ship { margin-bottom: var(--s-4); }
+
+  .drawer__sums { margin: 0; display: grid; gap: var(--s-1); font-size: var(--t-sm); }
+  .drawer__sums > div { display: flex; justify-content: space-between; gap: var(--s-4); }
+  .drawer__sums dt { color: var(--c-text-muted); }
+  .drawer__sums dd { margin: 0; }
+  .drawer__grand {
+    margin-top: var(--s-2);
+    padding-top: var(--s-2);
+    border-top: 1px solid var(--c-border);
     font-size: var(--t-md);
-    color: var(--c-text-strong);
-    margin-bottom: var(--s-1);
   }
-  .drawer__note { font-size: var(--t-xs); color: var(--c-text-muted); margin-bottom: var(--s-4); }
+  .drawer__grand dt, .drawer__grand dd { color: var(--c-text-strong); }
+  .drawer__note { font-size: var(--t-xs); color: var(--c-text-muted); margin-block: var(--s-2) var(--s-4); }
   .drawer__error { margin-top: var(--s-3); color: var(--c-sale); font-size: var(--t-sm); }
 
   /* Line items are rendered from script, so they sit outside Astro's scoping. */

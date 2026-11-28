@@ -1,20 +1,23 @@
 export const prerender = false;
 
 import type { APIRoute } from 'astro';
+import { METALS, SOURCES } from '../../lib/contact.ts';
 
 /**
- * Custom-piece requests. Field set mirrors Samantha's Squarespace form.
+ * Receives both forms: the custom-piece request (`kind: "custom"`) and the
+ * short "reach me?" message (`kind: "message"`), and forwards each as an email.
  *
- * Abuse controls today: a honeypot and hard length caps. There is no Turnstile
- * and no rate limit yet — see docs/REVIEW.md before this goes live, because an
- * unthrottled endpoint that sends email is a quota and spam liability.
+ * Abuse controls, in the order they run:
+ *   - a hard cap on request size
+ *   - a per-IP rate limit, when the CONTACT_LIMITER binding exists
+ *   - a honeypot field
+ *   - Cloudflare Turnstile, when TURNSTILE_SECRET_KEY is set
+ *   - length caps on every field; attachments must be small JPEGs
  */
-const MAX = {
-  firstName: 80, lastName: 80, email: 200, size: 40, idea: 4000, heard: 60, message: 4000,
-} as const;
-
-const METALS = ['925 Sterling Silver', 'Gold', 'Gold plated', 'Silver plated'];
-const SOURCES = ['Google Search', 'Instagram', 'TikTok', 'Someone wearing bolder', 'Other'];
+const MAX_BODY_BYTES = 3_500_000;
+const MAX_ATTACHMENTS = 3;
+const MAX_ATTACHMENT_B64 = 1_100_000; // ~800 kB of JPEG — the browser resizes to well under this
+const LIMITS = { firstName: 80, lastName: 80, email: 200, size: 40, idea: 4000, heard: 60, message: 4000 } as const;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -22,70 +25,127 @@ const json = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
 
+async function turnstileOk(secret: string, token: unknown, ip: string | null): Promise<boolean> {
+  if (typeof token !== 'string' || !token) return false;
+  const form = new FormData();
+  form.append('secret', secret);
+  form.append('response', token);
+  if (ip) form.append('remoteip', ip);
+  const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+  return res.ok && ((await res.json()) as { success?: boolean }).success === true;
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
   const env = (locals as any)?.runtime?.env ?? {};
+  const ip = request.headers.get('cf-connecting-ip');
+
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
+    return json({ error: 'Those pictures are too large. Try fewer, or smaller ones.' }, 413);
+  }
+
+  if (env.CONTACT_LIMITER) {
+    const { success } = await env.CONTACT_LIMITER.limit({ key: ip ?? 'unknown' });
+    if (!success) return json({ error: 'Too many messages just now. Please try again in a minute.' }, 429);
+  }
 
   let data: Record<string, unknown>;
   try {
-    data = await request.json();
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) return json({ error: 'Those pictures are too large.' }, 413);
+    data = JSON.parse(raw);
   } catch {
     return json({ error: 'Malformed request.' }, 400);
   }
 
-  // Honeypot — people never see this field. Answer as if it worked.
+  // Honeypot — people never see this field. Answer as though it worked.
   if (typeof data.company === 'string' && data.company.trim()) return json({ ok: true });
 
-  const text = (key: keyof typeof MAX) =>
-    typeof data[key] === 'string' ? (data[key] as string).trim().slice(0, MAX[key]) : '';
-
-  const firstName = text('firstName');
-  const lastName = text('lastName');
-  const email = text('email');
-  const size = text('size');
-  const idea = text('idea');
-  const heard = text('heard');
-  const message = text('message');
-  const metals = Array.isArray(data.metals)
-    ? data.metals.filter((m): m is string => typeof m === 'string' && METALS.includes(m))
-    : [];
-
-  if (!firstName || !email || !size || !idea || !heard || !metals.length) {
-    return json({ error: 'Please fill in every required field.' }, 400);
+  const turnstileSecret = env.TURNSTILE_SECRET_KEY ?? import.meta.env.TURNSTILE_SECRET_KEY;
+  if (turnstileSecret && !(await turnstileOk(turnstileSecret, data['cf-turnstile-response'], ip))) {
+    return json({ error: 'Please complete the “I’m human” check and try again.' }, 400);
   }
-  if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email)) return json({ error: 'That email looks wrong.' }, 400);
-  if (!SOURCES.includes(heard)) return json({ error: 'Please choose how you heard about bolder.' }, 400);
+
+  const text = (key: keyof typeof LIMITS) =>
+    typeof data[key] === 'string' ? (data[key] as string).trim().slice(0, LIMITS[key]) : '';
+
+  const kind = data.kind === 'custom' ? 'custom' : 'message';
+  const email = text('email');
+  const message = text('message');
+  if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email)) return json({ error: 'That email address looks wrong.' }, 400);
+
+  let subject: string;
+  let lines: string[];
+  let attachments: { filename: string; content: string }[] = [];
+
+  if (kind === 'custom') {
+    const firstName = text('firstName');
+    const lastName = text('lastName');
+    const size = text('size');
+    const idea = text('idea');
+    const heard = text('heard');
+    const metals = Array.isArray(data.metals)
+      ? data.metals.filter((m): m is string => typeof m === 'string' && (METALS as readonly string[]).includes(m))
+      : [];
+
+    if (!firstName || !size || !idea || !heard || !metals.length) {
+      return json({ error: 'Please fill in every required field.' }, 400);
+    }
+    if (!(SOURCES as readonly string[]).includes(heard)) {
+      return json({ error: 'Please choose how you heard about bolder.' }, 400);
+    }
+
+    if (Array.isArray(data.attachments)) {
+      if (data.attachments.length > MAX_ATTACHMENTS) return json({ error: `Up to ${MAX_ATTACHMENTS} pictures, please.` }, 400);
+      for (const [i, a] of (data.attachments as { filename?: unknown; content?: unknown }[]).entries()) {
+        const content = typeof a?.content === 'string' ? a.content : '';
+        // "/9j/" is how every base64-encoded JPEG begins.
+        if (!content.startsWith('/9j/') || content.length > MAX_ATTACHMENT_B64 || !/^[A-Za-z0-9+/=]+$/.test(content)) {
+          return json({ error: 'One of those pictures could not be read. Please try a different one.' }, 400);
+        }
+        const name = typeof a.filename === 'string' ? a.filename.replace(/[^\w.-]+/g, '-').slice(0, 60) : '';
+        attachments.push({ filename: name.endsWith('.jpg') ? name : `inspiration-${i + 1}.jpg`, content });
+      }
+    }
+
+    const name = [firstName, lastName].filter(Boolean).join(' ');
+    subject = `Custom request — ${name}`;
+    lines = [
+      'Custom request',
+      '',
+      `Name:        ${name}`,
+      `Email:       ${email}`,
+      `Ring size:   ${size}`,
+      `Metal:       ${metals.join(', ')}`,
+      `Heard via:   ${heard}`,
+      `Pictures:    ${attachments.length ? `${attachments.length} attached` : 'none'}`,
+      '',
+      'What are you looking for?',
+      idea,
+      ...(message ? ['', 'Message', message] : []),
+    ];
+  } else {
+    if (!message) return json({ error: 'Please write a message.' }, 400);
+    subject = `Message from ${email}`;
+    lines = ['Message from the website', '', `From: ${email}`, '', message];
+  }
 
   const apiKey = env.RESEND_API_KEY ?? import.meta.env.RESEND_API_KEY;
   const to = env.ORDER_NOTIFY_EMAIL ?? import.meta.env.ORDER_NOTIFY_EMAIL;
   if (!apiKey || !to) {
-    console.warn('custom request received but email is not configured');
+    console.warn('form received but email is not configured');
     return json({ error: 'The form is not connected yet. Please email boldermade@gmail.com.' }, 503);
   }
-
-  const name = [firstName, lastName].filter(Boolean).join(' ');
-  const body = [
-    'Custom request',
-    '',
-    `Name:        ${name}`,
-    `Email:       ${email}`,
-    `Ring size:   ${size}`,
-    `Metal:       ${metals.join(', ')}`,
-    `Heard via:   ${heard}`,
-    '',
-    'What are you looking for?',
-    idea,
-    ...(message ? ['', 'Message', message] : []),
-  ].join('\n');
 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      from: 'bolder site <forms@boldermade.ca>',
+      from: env.MAIL_FROM ?? 'bolder site <forms@boldermade.ca>',
       to: [to],
       reply_to: email,
-      subject: `Custom request — ${name}`,
-      text: body,
+      subject,
+      text: lines.join('\n'),
+      ...(attachments.length ? { attachments } : {}),
     }),
   });
 

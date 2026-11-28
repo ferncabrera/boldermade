@@ -1,40 +1,18 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import ProductGrid from '../../components/ProductGrid.astro';
-import { getPublishedProducts } from '../../lib/catalog.ts';
+import ShopListing from '../../components/ShopListing.astro';
+import { getPublishedProducts, getCollections, sortForShop } from '../../lib/catalog.ts';
 import { breadcrumbLd } from '../../lib/seo.ts';
 
-const products = await getPublishedProducts();
-/* Available first, sold last — sold pieces stay live as an archive (plan D8)
-   but should not push purchasable rings below the fold. */
-const ordered = [...products].sort((a, b) => Number(a.soldOut) - Number(b.soldOut));
-const available = ordered.filter((p) => !p.soldOut).length;
-
-const jsonLd = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }])];
+const products = sortForShop(await getPublishedProducts());
+const collections = await getCollections();
 ---
 
 <BaseLayout
   title="Shop"
-  description="Every bolder ring currently available — one-of-a-kind pieces and made-to-order designs, handmade in Toronto. Prices in CAD, shipping worldwide."
+  description="Every bolder piece currently available — one-of-a-kind rings and made-to-order designs, handmade in Toronto. Prices in CAD, shipping worldwide."
   path="/shop"
-  jsonLd={jsonLd}
+  jsonLd={[breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }])]}
 >
-  <div class="container container--wide section">
-    <header class="shop-head">
-      <p class="eyebrow">the experimental collection</p>
-      <h1>Shop</h1>
-      <p class="shop-head__count">
-        {available} {available === 1 ? 'piece' : 'pieces'} available. Sold pieces stay up as an
-        archive — for something similar, <a href="/custom-work">ask about a custom</a>.
-      </p>
-    </header>
-
-    <ProductGrid products={ordered} />
-  </div>
+  <ShopListing heading="Shop" eyebrow="the experimental collection" products={products} collections={collections} />
 </BaseLayout>
-
-<style>
-  .shop-head { display: grid; gap: var(--s-2); max-width: var(--w-prose); margin-bottom: var(--s-6); }
-  .shop-head__count { color: var(--c-text-muted); font-size: var(--t-sm); }
-  .shop-head__count a { text-decoration: underline; }
-</style>

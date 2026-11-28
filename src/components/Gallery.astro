@@ -1,43 +1,55 @@
 ---
-import type { ProductImage } from '../lib/catalog.ts';
-import { imgUrl, srcSet, HERO_WIDTHS } from '../lib/images.ts';
+import type { Photo } from '../lib/catalog.ts';
+import { responsive, thumbnail, GALLERY_WIDTHS } from '../lib/assets.ts';
 
-interface Props { images: ProductImage[]; title: string }
+interface Props { images: Photo[]; title: string }
 const { images, title } = Astro.props;
-const [first, ...rest] = images;
+
+const SIZES = '(min-width: 56rem) min(55vw, 640px), 100vw';
+const slides = (
+  await Promise.all(
+    images.map(async (img) => ({
+      alt: img.alt,
+      main: await responsive(img.src, GALLERY_WIDTHS),
+      thumb: await thumbnail(img.src, 200),
+    }))
+  )
+).filter((s) => s.main);
+const first = slides[0];
 ---
 
 <div class="gallery" data-gallery>
   <div class="gallery__main">
-    {first && (
+    {first?.main && (
       <img
         data-gallery-main
-        src={imgUrl(first.key, 1280)}
-        srcset={srcSet(first.key, HERO_WIDTHS)}
-        sizes="(min-width: 56rem) min(55vw, 640px), 100vw"
+        src={first.main.src}
+        srcset={first.main.srcset}
+        sizes={SIZES}
         alt={first.alt}
-        width="1280"
-        height="1600"
+        width={first.main.width}
+        height={first.main.height}
         fetchpriority="high"
         decoding="async"
       />
     )}
   </div>
 
-  {rest.length > 0 && (
+  {slides.length > 1 && (
     <ul class="gallery__thumbs" role="list" aria-label={`More photos of ${title}`}>
-      {images.map((img, i) => (
+      {slides.map((slide, i) => (
         <li>
           <button
             type="button"
             class:list={['gallery__thumb', i === 0 && 'is-active']}
             data-thumb
-            data-src={imgUrl(img.key, 1280)}
-            data-srcset={srcSet(img.key, HERO_WIDTHS)}
-            data-alt={img.alt}
-            aria-label={`View photo ${i + 1}`}
+            data-src={slide.main!.src}
+            data-srcset={slide.main!.srcset}
+            data-alt={slide.alt}
+            aria-label={`Photo ${i + 1} of ${slides.length}`}
+            aria-current={i === 0 ? 'true' : undefined}
           >
-            <img src={imgUrl(img.key, 200)} alt="" width="100" height="125" loading="lazy" decoding="async" />
+            <img src={slide.thumb} alt="" width="100" height="125" loading="lazy" decoding="async" />
           </button>
         </li>
       ))}
@@ -81,10 +93,14 @@ const [first, ...rest] = images;
 
     thumbs.forEach((thumb) =>
       thumb.addEventListener('click', () => {
-        main.src = thumb.dataset.src!;
         main.srcset = thumb.dataset.srcset!;
+        main.src = thumb.dataset.src!;
         main.alt = thumb.dataset.alt ?? '';
-        thumbs.forEach((t) => t.classList.toggle('is-active', t === thumb));
+        thumbs.forEach((t) => {
+          t.classList.toggle('is-active', t === thumb);
+          if (t === thumb) t.setAttribute('aria-current', 'true');
+          else t.removeAttribute('aria-current');
+        });
       })
     );
   });

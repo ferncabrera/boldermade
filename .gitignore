@@ -10,3 +10,11 @@ dist/
 .DS_Store
 *.log
 tmp-images/
+
+# Test output
+test-results/
+playwright-report/
+
+# Frozen copies of the catalogue and shipping rates for the Worker.
+# Rebuilt from content/ before every dev, build and install.
+src/generated/

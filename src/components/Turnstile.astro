@@ -1,0 +1,15 @@
+---
+/**
+ * Cloudflare Turnstile, rendered only when a site key is configured at build
+ * time (PUBLIC_TURNSTILE_SITE_KEY). Without one the forms still work and the
+ * server skips verification — `npm run preflight` warns about that.
+ */
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
+---
+
+{siteKey && (
+  <>
+    <div class="cf-turnstile" data-sitekey={siteKey} data-theme="light" data-size="flexible"></div>
+    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  </>
+)}

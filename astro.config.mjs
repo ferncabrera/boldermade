@@ -19,7 +19,9 @@ export default defineConfig({
   // told the same thing via `html_handling` in wrangler.toml — without that,
   // Workers Static Assets answers every canonical URL with a 307.
   trailingSlash: 'never',
-  adapter: cloudflare({ imageService: 'passthrough' }),
+  // 'compile' resizes photos with sharp during the build and ships plain files.
+  // Nothing is transformed at request time, so the Worker never touches an image.
+  adapter: cloudflare({ imageService: 'compile' }),
   integrations: [
     redirectsIntegration(),
     // React and Keystatic are ADMIN ONLY. Both routes below are

@@ -1,50 +1,48 @@
 ---
 import PageLayout from '../layouts/PageLayout.astro';
+import Img from '../components/Img.astro';
+import Turnstile from '../components/Turnstile.astro';
+import { getCustoms, paragraphs } from '../lib/content.ts';
 import { breadcrumbLd } from '../lib/seo.ts';
+import { METALS, SOURCES } from '../lib/contact.ts';
 
-const jsonLd = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Customs', path: '/custom-work' }])];
-
-/* Field set, labels and helper text follow Samantha's Squarespace form exactly
-   (see html/customs-page.html). The one thing not carried over yet is the
-   inspiration-image upload — tracked in docs/REVIEW.md. */
-const metals = ['925 Sterling Silver', 'Gold', 'Gold plated', 'Silver plated'];
-const sources = ['Google Search', 'Instagram', 'TikTok', 'Someone wearing bolder', 'Other'];
+const customs = await getCustoms();
 ---
 
 <PageLayout
-  title="Customs"
-  heading="psst…your dream custom awaits"
-  description="Request a custom bolder piece. Tell me the size, metal and style you have in mind and I'll reply with an approximate quote. Customs take 4–6 weeks from deposit to delivery."
+  title={customs.seoTitle || 'Customs'}
+  heading={customs.heading}
+  description={customs.seoDescription}
   path="/custom-work"
-  jsonLd={jsonLd}
+  jsonLd={[breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Customs', path: '/custom-work' }])]}
   width="wide"
 >
-  <Fragment slot="lede">*customs take 4-6 weeks from deposit to delivery</Fragment>
+  {customs.note && <Fragment slot="lede">{customs.note}</Fragment>}
 
   <div class="customs">
-    <aside class="customs__notes">
-      <!-- Samantha's own FAQ answers, verbatim. -->
-      <dl>
-        <dt>Do you do custom work?</dt>
-        <dd>
-          Yes! I do not accept all requests, although I am always open to discussing and revising
-          concepts.
-        </dd>
-        <dt>How much is a custom ring?</dt>
-        <dd>
-          There are many factors that influence the cost of a custom ring. Material used, ring size
-          and the design. I will provide you with an approximate quote when you submit a custom
-          request form. Price is also dependant on the current market price of the metal being used.
-        </dd>
-        <dt>Do you only use silver?</dt>
-        <dd>
-          Nope! Every ring that I design is taken to a professional casting studio that works in a
-          variety of metals. Solid gold or gold plated are also options.
-        </dd>
-      </dl>
-    </aside>
+    <div class="customs__side">
+      {customs.gallery.length > 0 && (
+        <ul class="customs__gallery" role="list">
+          {customs.gallery.map((p) => (
+            <li><Img src={p.src} alt={p.alt} widths={[320, 480, 720]} sizes="(min-width: 60rem) 22vw, 45vw" /></li>
+          ))}
+        </ul>
+      )}
 
-    <form class="form" data-custom-form novalidate>
+      {customs.notes.length > 0 && (
+        <dl class="customs__notes">
+          {customs.notes.map((n) => (
+            <>
+              <dt>{n.question}</dt>
+              <dd>{paragraphs(n.answer).map((p) => <p>{p}</p>)}</dd>
+            </>
+          ))}
+        </dl>
+      )}
+    </div>
+
+    <!-- Fields, labels and helper text follow Samantha's own form. -->
+    <form class="form" data-contact-form data-kind="custom" novalidate>
       <div class="form__row-2">
         <div class="field">
           <label class="field__label" for="firstName">First name <span class="field__hint">(required)</span></label>
@@ -70,7 +68,7 @@ const sources = ['Google Search', 'Instagram', 'TikTok', 'Someone wearing bolder
 
       <fieldset class="choices" data-required-group aria-describedby="metal-help">
         <legend class="field__label">Silver or gold? <span class="field__hint">(required)</span></legend>
-        {metals.map((metal) => (
+        {METALS.map((metal) => (
           <label class="choice"><input type="checkbox" name="metals" value={metal} />{metal}</label>
         ))}
         <p class="field__help" id="metal-help">
@@ -83,17 +81,21 @@ const sources = ['Google Search', 'Instagram', 'TikTok', 'Someone wearing bolder
         <textarea class="textarea" id="idea" name="idea" rows="5" required aria-describedby="idea-help"
           placeholder="Chunky, asymmetrical, textured, large stone, etc"></textarea>
         <p class="field__help" id="idea-help">
-          I am always happy to freestyle, but let me know if you have a style in mind. Inspiration
-          images or drawings can be emailed to
-          <a href="mailto:boldermade@gmail.com">boldermade@gmail.com</a> once you’ve sent this.
+          I am always happy to freestyle, but let me know if you have a style in mind.
         </p>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="photos">Inspiration image/drawing(s)</label>
+        <input class="input input--file" id="photos" name="photos" type="file" accept="image/*" multiple aria-describedby="photos-help" />
+        <p class="field__help" id="photos-help">Up to 3 pictures.</p>
       </div>
 
       <div class="field">
         <label class="field__label" for="heard">How did you hear about bolder? <span class="field__hint">(required)</span></label>
         <select class="select" id="heard" name="heard" required>
           <option value="" disabled selected>Select an option</option>
-          {sources.map((source) => <option>{source}</option>)}
+          {SOURCES.map((source) => <option>{source}</option>)}
         </select>
       </div>
 
@@ -107,9 +109,9 @@ const sources = ['Google Search', 'Instagram', 'TikTok', 'Someone wearing bolder
         <input id="company" name="company" type="text" tabindex="-1" autocomplete="off" />
       </div>
 
-      <div>
-        <button type="submit" class="btn btn--primary btn--lg">Submit</button>
-      </div>
+      <Turnstile />
+
+      <div><button type="submit" class="btn btn--primary btn--lg">Submit</button></div>
       <p class="form__status" data-form-status hidden role="status"></p>
     </form>
   </div>
@@ -118,67 +120,28 @@ const sources = ['Google Search', 'Instagram', 'TikTok', 'Someone wearing bolder
 <style>
   .customs { display: grid; gap: var(--s-7); }
 
-  .customs__notes dl { margin: 0; }
-  .customs__notes dt {
-    font-family: var(--font-display);
-    color: var(--c-text-strong);
-    margin-bottom: var(--s-1);
+  .customs__gallery {
+    list-style: none; margin: 0 0 var(--s-6); padding: 0;
+    columns: 2; column-gap: var(--s-3);
   }
+  .customs__gallery li { break-inside: avoid; margin-bottom: var(--s-3); }
+  .customs__gallery :global(img) { width: 100%; height: auto; border-radius: var(--r-md); }
+
+  .customs__notes { margin: 0; }
+  .customs__notes dt { font-family: var(--font-display); color: var(--c-text-strong); margin-bottom: var(--s-1); }
   .customs__notes dd { margin: 0 0 var(--s-5); font-size: var(--t-sm); }
   .customs__notes dd:last-child { margin-bottom: 0; }
 
-  /* Form first on small screens — it is why people came. */
-  .customs__notes { order: 2; }
+  /* The form comes first on small screens — it is why people came. */
+  .customs__side { order: 2; }
 
   @media (min-width: 60rem) {
-    .customs { grid-template-columns: minmax(0, 1fr) minmax(0, var(--w-form)); gap: var(--s-9); align-items: start; }
-    .customs__notes { order: 0; position: sticky; top: 6rem; padding-right: var(--s-6); border-right: 1px solid var(--c-border); }
+    .customs { grid-template-columns: minmax(0, 1fr) minmax(0, var(--w-form)); gap: var(--s-8); align-items: start; }
+    .customs__side { order: 0; }
   }
 </style>
 
 <script>
-  const form = document.querySelector<HTMLFormElement>('[data-custom-form]');
-  const status = document.querySelector<HTMLElement>('[data-form-status]');
-
-  function say(text: string, tone: 'ok' | 'err') {
-    if (!status) return;
-    status.textContent = text;
-    status.dataset.tone = tone;
-    status.hidden = false;
-  }
-
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!form.reportValidity()) return;
-
-    const data = new FormData(form);
-    const metals = data.getAll('metals').map(String);
-    if (!metals.length) {
-      say('Please choose at least one metal.', 'err');
-      form.querySelector<HTMLInputElement>('input[name="metals"]')?.focus();
-      return;
-    }
-
-    const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
-    btn.disabled = true;
-    btn.textContent = 'Sending…';
-
-    try {
-      const payload = { ...Object.fromEntries(data.entries()), metals };
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const body = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !body.ok) throw new Error(body.error || 'Could not send your request.');
-      form.reset();
-      say('Thank you — your request is on its way. I’ll be in touch by email.', 'ok');
-    } catch (err) {
-      say(err instanceof Error ? err.message : 'Something went wrong.', 'err');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Submit';
-    }
-  });
+  import { wireContactForm } from '../lib/contact-form.ts';
+  document.querySelectorAll<HTMLFormElement>('[data-contact-form][data-kind="custom"]').forEach(wireContactForm);
 </script>

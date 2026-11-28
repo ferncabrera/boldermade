@@ -96,7 +96,9 @@ export function redirectsIntegration(): AstroIntegration {
           '  X-Frame-Options: DENY',
           ...(staging ? ['  X-Robots-Tag: noindex, nofollow'] : []),
           '',
-          '/img/*',
+          '# Everything under /_astro has a content hash in its name (resized',
+          '# photos, CSS, JS, fonts), so it can be cached forever.',
+          '/_astro/*',
           '  Cache-Control: public, max-age=31536000, immutable',
           '',
         ];

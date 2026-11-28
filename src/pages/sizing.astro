@@ -1,11 +1,13 @@
 ---
 import PageLayout from '../layouts/PageLayout.astro';
 import Notice from '../components/Notice.astro';
+import { getSizing } from '../lib/content.ts';
 import { breadcrumbLd } from '../lib/seo.ts';
 
-const jsonLd = [breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Ring sizing', path: '/sizing' }])];
+const sizing = await getSizing();
 
-/* Standard US sizes: inside diameter and inner circumference in millimetres. */
+/* Standard US sizes: inside diameter and inner circumference, in millimetres.
+   Reference data rather than copy, so it lives here and not in the CMS. */
 const chart = [
   ['5', '15.7', '49.3'], ['6', '16.5', '51.9'], ['7', '17.3', '54.4'], ['8', '18.1', '57.0'],
   ['9', '19.0', '59.5'], ['10', '19.8', '62.1'], ['11', '20.6', '64.6'], ['12', '21.4', '67.2'],
@@ -13,45 +15,30 @@ const chart = [
 ---
 
 <PageLayout
-  title="Ring sizing"
-  description="How to find your ring size at home before ordering a handmade bolder ring — measuring a ring you own, the string method, and a US size chart."
+  title={sizing.seoTitle || 'Ring sizing'}
+  description={sizing.seoDescription ?? ''}
   path="/sizing"
-  jsonLd={jsonLd}
+  jsonLd={[breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Ring sizing', path: '/sizing' }])]}
 >
-  <Notice tone="draft">
-    <p>This guide was written for the new site and has not been reviewed by Samantha yet.</p>
-  </Notice>
+  {sizing.draft && (
+    <Notice tone="draft"><p>This guide was written for the new site and has not been reviewed yet.</p></Notice>
+  )}
 
-  <div class="prose">
-    <h2>Measure a ring you already own</h2>
-    <p>
-      The most reliable method. Take a ring that fits the finger you have in mind and measure the
-      <strong>inside</strong> diameter across its widest point, in millimetres. Match it to the chart.
-    </p>
+  <div class="prose" set:html={sizing.bodyHtml} />
 
-    <h2>The string method</h2>
-    <p>
-      Wrap a strip of paper or a piece of string around the base of your finger, mark where it
-      overlaps, and measure that length in millimetres. That is your circumference.
-    </p>
-
-    <table class="data-table">
-      <caption class="visually-hidden">US ring sizes with inside diameter and circumference</caption>
-      <thead>
-        <tr><th scope="col">US size</th><th scope="col">Inside diameter</th><th scope="col">Circumference</th></tr>
-      </thead>
-      <tbody>
-        {chart.map(([size, diameter, circumference]) => (
-          <tr><td>{size}</td><td>{diameter} mm</td><td>{circumference} mm</td></tr>
-        ))}
-      </tbody>
-    </table>
-
-    <h2>Worth knowing</h2>
-    <ul>
-      <li>Fingers swell in heat and late in the day — measure when you are warm, not cold.</li>
-      <li>Wide bands fit more snugly than thin ones.</li>
-      <li>Between sizes? <a href="/contact">Ask</a> before ordering.</li>
-    </ul>
-  </div>
+  <table class="data-table chart">
+    <caption class="visually-hidden">US ring sizes with inside diameter and circumference</caption>
+    <thead>
+      <tr><th scope="col">US size</th><th scope="col">Inside diameter</th><th scope="col">Circumference</th></tr>
+    </thead>
+    <tbody>
+      {chart.map(([size, diameter, circumference]) => (
+        <tr><td>{size}</td><td>{diameter} mm</td><td>{circumference} mm</td></tr>
+      ))}
+    </tbody>
+  </table>
 </PageLayout>
+
+<style>
+  .chart { margin-top: var(--s-6); }
+</style>

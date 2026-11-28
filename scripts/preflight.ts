@@ -2,7 +2,7 @@
  * Pre-deploy gate. Fails on anything that must not reach production.
  * Run before `wrangler deploy`.
  */
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,35 +51,72 @@ if (existsSync(builtPages)) {
   }
 }
 
-// 4. Alt text should be real before launch (SEO + a11y), but never blocks a preview deploy.
-const products = join(ROOT, 'content/products');
-let alts = 0, placeholders = 0;
-for (const f of readdirSync(products).filter((f) => f.endsWith('.mdoc'))) {
-  for (const m of readFileSync(join(products, f), 'utf8').matchAll(/^\s*alt:\s*"(.*)"\s*$/gm)) {
-    alts++;
-    if (/—\s*photo\s+\d+\s+of\s+\d+\s*$/i.test(m[1] ?? '')) placeholders++;
-  }
-}
-if (placeholders) warn.push(`${placeholders}/${alts} images still have placeholder alt text (npm run audit:alt)`);
+// 4. Photographs. They live in the repository (src/assets) and are resized at
+//    build time, so the checks are about files on disk.
+//      - a path in content with no file behind it  -> fail (broken page)
+//      - a published piece with no photo at all    -> fail
+//      - a file nothing points at                  -> warn (dead weight in git)
+//      - a very large original                     -> warn (slow clone, slow build)
+//      - alt text that only repeats the title      -> warn (SEO + accessibility)
+const CONTENT = join(ROOT, 'content');
+const ASSETS = join(ROOT, 'src/assets');
+const MAX_ORIGINAL_BYTES = 4 * 1024 * 1024;
 
-// 5. Every image referenced by content must exist in the manifest, so nothing
-//    can reference an object that was never uploaded to R2.
-const manifestPath = join(ROOT, 'data/image-manifest.json');
-if (existsSync(manifestPath)) {
-  const keys = new Set(
-    (JSON.parse(readFileSync(manifestPath, 'utf8')) as { key: string }[]).map((e) => e.key)
-  );
-  const missing: string[] = [];
-  for (const f of readdirSync(products).filter((f) => f.endsWith('.mdoc'))) {
-    for (const m of readFileSync(join(products, f), 'utf8').matchAll(/^\s*key:\s*"(.*)"\s*$/gm)) {
-      if (!keys.has(m[1] ?? '')) missing.push(m[1] ?? '');
+const filesUnder = (dir: string, keep: (name: string) => boolean): string[] =>
+  !existsSync(dir)
+    ? []
+    : readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? filesUnder(join(dir, e.name), keep) : keep(e.name) ? [join(dir, e.name)] : []
+      );
+
+const referenced = new Set<string>();
+const missingFiles: string[] = [];
+let alts = 0;
+let weakAlts = 0;
+
+for (const file of filesUnder(CONTENT, (n) => /\.(mdoc|yaml)$/.test(n))) {
+  const text = readFileSync(file, 'utf8');
+  const name = file.slice(CONTENT.length + 1);
+  const frontmatter = file.endsWith('.mdoc') ? (text.split(/^---\s*$/m)[1] ?? '') : text;
+  const title = (/^title:\s*"?(.*?)"?\s*$/m.exec(frontmatter)?.[1] ?? '').toLowerCase();
+  const published = /^status:\s*published\s*$/m.test(frontmatter);
+
+  let photos = 0;
+  for (const m of frontmatter.matchAll(/^\s*(?:-\s+)?image:\s*"?(\/src\/assets\/[^"\n]+?)"?\s*$/gm)) {
+    photos++;
+    const path = m[1]!;
+    referenced.add(path);
+    if (!existsSync(join(ROOT, path))) missingFiles.push(`${name} -> ${path}`);
+  }
+  if (name.startsWith('products/') && published && photos === 0) {
+    fail.push(`${name} is published but has no photo`);
+  }
+  if (name.startsWith('products/') && published) {
+    for (const m of frontmatter.matchAll(/^\s*alt:\s*"?(.*?)"?\s*$/gm)) {
+      alts++;
+      const alt = (m[1] ?? '').toLowerCase().replace(/, alternate view$/, '').trim();
+      if (!alt || alt === title) weakAlts++;
     }
   }
-  if (missing.length) {
-    fail.push(`${missing.length} image key(s) are not in the R2 manifest, e.g. ${missing[0]}`);
-  }
-} else {
-  warn.push('data/image-manifest.json missing — run npm run import:products');
+}
+if (missingFiles.length) {
+  fail.push(`${missingFiles.length} photo(s) are named in content but missing from src/assets, e.g. ${missingFiles[0]}`);
+}
+if (weakAlts) {
+  warn.push(`${weakAlts}/${alts} photo descriptions on published pieces are blank or only repeat the title`);
+}
+
+const onDisk = filesUnder(ASSETS, (n) => /\.(jpe?g|png|webp|avif)$/i.test(n));
+const orphans = onDisk.filter((f) => !referenced.has(f.slice(ROOT.length)));
+if (orphans.length) {
+  warn.push(`${orphans.length} photo file(s) in src/assets are not used by any page, e.g. ${orphans[0]!.slice(ROOT.length + 1)}`);
+}
+const heavy = onDisk.filter((f) => statSync(f).size > MAX_ORIGINAL_BYTES);
+if (heavy.length) {
+  warn.push(
+    `${heavy.length} photo(s) are over 4 MB, e.g. ${heavy[0]!.slice(ROOT.length + 1)}.\n` +
+    '      They still work, but every one makes the repository slower to clone. Run: npm run images:shrink'
+  );
 }
 
 // 6a. dist/ must match the environment being deployed. Shipping a staging
