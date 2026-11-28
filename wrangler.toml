@@ -54,9 +54,10 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 # ─────────────────────────────────────────────────────────────────────────────
 # Production address
 #
-# Deliberately switched off. Uncommenting this route is the cutover: it
-# is the moment boldermade.ca stops being served by Squarespace. Do it only
-# from the checklist in docs/DEPLOY.md.
+# Deliberately switched off. Uncommenting this route is half of the cutover
+# (the other half is the DEPLOY_TARGET repository variable): a production
+# deploy with it attaches www.boldermade.ca and replaces the Squarespace
+# record. Do it only from the checklist in docs/DEPLOY.md.
 # ─────────────────────────────────────────────────────────────────────────────
 # [[routes]]
 # pattern = "www.boldermade.ca"

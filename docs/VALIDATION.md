@@ -200,6 +200,11 @@ npm run dev:worker
 
 To reset: delete `.wrangler/state/` (your local sold flags).
 
+> **Stop `stripe listen` before testing staging.** Local testing and staging
+> share one Stripe sandbox, so a `stripe listen` still running on your machine
+> receives staging's purchases too: your local Worker handles them as well and
+> you get a second order email. It is harmless, and confusing.
+
 If step 1 fails with "Could not start checkout", the terminal running
 `dev:worker` shows Stripe's actual complaint.
 

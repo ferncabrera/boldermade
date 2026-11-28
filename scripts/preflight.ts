@@ -23,8 +23,8 @@ if (existsSync(shippingPath)) {
   if (shipping.provisional) {
     warn.push(
       'Shipping rates are PROVISIONAL defaults, not the real Squarespace figures.\n' +
-      '      Customers will be charged these amounts. Replace them in Keystatic\n' +
-      '      (Settings -> Shipping) and untick "provisional" before launch.'
+      '      Customers will be charged these amounts. Replace them in\n' +
+      '      content/settings/shipping.yaml and set "provisional: false" before launch.'
     );
   }
 } else {
@@ -152,6 +152,16 @@ if (existsSync(robotsPath)) {
 // 6b. Nothing private may sit in the folder that is published as-is.
 for (const name of ['.dev.vars', '.env', 'wrangler.toml', '_worker.js']) {
   if (existsSync(join(ROOT, 'dist', name))) fail.push(`dist/${name} would be publicly downloadable. Remove it and rebuild.`);
+}
+
+// 7. The forms' spam check is optional. Say so when it is off, so that it is a
+//    decision rather than an oversight.
+const formPage = join(ROOT, 'dist/custom-work/index.html');
+if (existsSync(formPage) && !readFileSync(formPage, 'utf8').includes('cf-turnstile')) {
+  warn.push(
+    'The forms have no Turnstile check (PUBLIC_TURNSTILE_SITE_KEY is not set).\n' +
+    '      They still have a per-visitor rate limit, a honeypot and a same-site rule.'
+  );
 }
 
 if (warn.length) {

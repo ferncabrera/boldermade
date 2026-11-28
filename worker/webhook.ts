@@ -143,7 +143,7 @@ async function notifyOwner(
   const stockNotes = outcomes.map((o) =>
     o.result === 'committed'
       ? `  ${o.title}: marked sold on the site automatically (${o.left} left).`
-      : `  ${o.title}: NOT updated on the site. Open it in the editor and set Stock to 0. It cannot be bought again in the meantime.`
+      : `  ${o.title}: NOT updated on the site. Ask Claude to "mark ${o.title} as sold". It cannot be bought again in the meantime.`
   );
 
   const text = [
