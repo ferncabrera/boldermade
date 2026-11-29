@@ -347,8 +347,48 @@ is not a number) before Save.
 - **Who may edit is decided by GitHub**, not by this site: a person needs write
   access to this repository. Anyone can load the page and press "Log in with
   GitHub"; without that access they reach a "repository not found" screen.
-- The editor on staging and the editor on the live site are the same thing:
-  both save to `main` of this repository. There is one set of content.
+- There is one set of content, on `main`, whichever editor saves it.
+
+### Samantha's process — decided 29 November
+
+**After launch: one editor, one branch.** She edits at
+`www.boldermade.ca/keystatic`; every Save is a commit to `main`, checked and
+live in about three minutes, as on Squarespace. A new piece stays on *Draft*
+until she publishes it. A save that fails the checks deploys nothing and emails
+her. Bulk changes and undoing go through Claude, on a branch and a pull
+request. She never uses staging and never creates a branch.
+
+**Staging after launch is yours, for code.** `main` then deploys to
+production, so a save in the *staging* editor would go live on the shop while
+staging itself stays stale — which is why the cutover checklist deletes the
+staging Worker's three `KEYSTATIC_*` secrets. Code changes go through pull
+requests; to look at one before merging, `npm run deploy:staging` from its
+branch. To try a change to the editor's forms, `npm run dev`: the same editor,
+saving to your checkout, publishing nothing.
+
+**Why not a preview branch** (her saves to a `staging` branch, published by
+merging it into `main`): publishing would become merging a pull request on
+GitHub; the branch would fall behind `main` with every sale's stock commit, and
+merging it back is the "changed underneath you" conflict of the editor's
+trap, only bigger; and what a preview would catch, the content checks already
+stop, with *Draft* for "not ready yet". What she gives up is seeing a page
+before it is live — the editor shows forms, not pages. If she misses that, the
+cheapest addition is staging also building drafts, at the cost of a second
+build per publish.
+
+**Until launch, Squarespace is the shop.** The cutover sync (`npm run sync`)
+takes each existing piece's title, price, sale, stock, description, photos and
+collections from Squarespace, over whatever the repository has. So until then:
+
+- on Squarespace, as usual: anything about existing pieces, and new pieces
+  for sale;
+- in the editor on staging, which carries over to launch: the policies (and
+  her sign-off), the pages, the notices, shipping, and each piece's lead time,
+  materials, stone, care, photo descriptions and search fields — the fields
+  the sync never touches.
+
+The sync reports every difference before `--write`, so a change made in the
+wrong place shows up there rather than vanishing silently.
 
 ### Setting it up — once
 
@@ -512,6 +552,8 @@ the holiday season; a quiet weekday morning.
 - [ ] Analytics decided and its variable(s) set ([Analytics](#analytics)); preflight warns while a production build counts no visits
 - [ ] Samantha has signed in to the editor on staging and made a change herself — including one with a photo from her phone — and watched it appear
 - [ ] She has also made one change by asking Claude, so she knows the second route
+- [ ] Test pieces deleted in the editor (`git ls-files content/products` shows only real pieces)
+- [ ] The GitHub App has the `https://www.boldermade.ca/api/keystatic/github/oauth/callback` redirect URI (app settings)
 
 **On the day**
 
@@ -536,6 +578,9 @@ Squarespace site keeps answering until the last visitor's DNS has moved.
 - [ ] Immediately, on Squarespace: set the stock of each one-off piece still for sale to 0. For up to five minutes (the old record's lifetime; allow an hour) some visitors still reach Squarespace, and this stops the same ring being sold twice
 
 *Then, without hurry.*
+
+- [ ] Switch off the staging editor: `npx wrangler secret delete KEYSTATIC_SECRET --env staging`, and the same for `KEYSTATIC_GITHUB_CLIENT_ID` and `KEYSTATIC_GITHUB_CLIENT_SECRET`. From now on `main` publishes to production, so a save there would go live while staging stays stale
+- [ ] Samantha: her bookmark becomes `www.boldermade.ca/keystatic`, she signs in there once, and nothing more is changed on Squarespace
 
 - [ ] The bare domain: edit **one** of the four `A` records on `@` to `192.0.2.1`, proxied (orange cloud); then delete the other three and the `HTTPS` record on `@`. Until you do, `boldermade.ca` still goes to Squarespace, which forwards to `www` — the new site — so nothing is broken in the meantime
 - [ ] `npm run verify:redirects -- https://www.boldermade.ca`

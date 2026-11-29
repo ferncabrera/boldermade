@@ -42,6 +42,12 @@ const photos = (area: string, label = 'Photos', min = 0) =>
     validation: { length: { min } },
   });
 
+/* Rich text, without the image button. A picture placed inside the text is
+   saved where the site cannot serve it, so the page would show it broken and
+   the publish would fail. A piece's photos go in its Photos list. */
+const richText = (label: string, description?: string) =>
+  fields.markdoc({ label, description, options: { image: false } });
+
 const seo = {
   seoTitle: fields.text({ label: 'Search title', description: 'Shown in the browser tab and on Google.' }),
   seoDescription: fields.text({
@@ -183,7 +189,7 @@ export default config({
         }),
         stone: fields.text({ label: 'Stone' }),
 
-        description: fields.markdoc({ label: 'Description' }),
+        description: richText('Description', 'Photos go in the Photos list, not in here.'),
         care: fields.text({ label: 'Care notes', multiline: true }),
 
         ...seo,
@@ -312,7 +318,7 @@ export default config({
       schema: {
         draft: draftFlag,
         ...seo,
-        body: fields.markdoc({ label: 'Text', description: 'The size chart itself is added automatically below this text.' }),
+        body: richText('Text', 'The size chart itself is added automatically below this text.'),
       },
     }),
 
@@ -324,7 +330,7 @@ export default config({
         draft: draftFlag,
         lede: fields.text({ label: 'Opening line', multiline: true }),
         ...seo,
-        body: fields.markdoc({ label: 'Text', description: 'The rates table is added automatically from Shop → Shipping rates.' }),
+        body: richText('Text', 'The rates table is added automatically from Shop → Shipping rates.'),
       },
     }),
 
@@ -359,7 +365,7 @@ export default config({
           multiline: true,
         }),
         ...seo,
-        body: fields.markdoc({ label: 'Text' }),
+        body: richText('Text'),
       },
     }),
 
@@ -371,7 +377,7 @@ export default config({
         draft: draftFlag,
         lede: fields.text({ label: 'Opening line', multiline: true }),
         ...seo,
-        body: fields.markdoc({ label: 'Text' }),
+        body: richText('Text'),
       },
     }),
 

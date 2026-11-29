@@ -19,6 +19,14 @@ latest `main` every time**: the content may have changed since you last looked.
 Everything customers read is a file under `content/`. Edit those files; do not
 put shop copy in templates.
 
+**Before launch** — while the production `[[routes]]` block in `wrangler.toml`
+is still commented out — Squarespace is the live shop, and the cutover sync
+copies each existing piece's title, price, sale, stock, description, photos
+and collections from it over this repository's. If Samantha asks to change one
+of those before launch, tell her to make the change on Squarespace, where her
+customers still buy. Policies, pages, notices, shipping, lead time, materials,
+stone, care, alt text and SEO fields are safe to change here at any time.
+
 | To change | Edit |
 |---|---|
 | A piece (name, price, stock, photos, description) | `content/products/<slug>.mdoc` |
