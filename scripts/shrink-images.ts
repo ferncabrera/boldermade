@@ -1,17 +1,23 @@
 /**
  * Brings oversized photographs in src/assets down to a sensible size, in place.
  *
- *   npm run images:shrink            shrink anything too large
- *   npm run images:shrink -- --check report only; exit 1 if anything is too large
+ *   npm run images:shrink                                  everything too large
+ *   npm run images:shrink -- src/assets/products/<slug>    only that folder (or file)
+ *   npm run images:shrink -- --check                       report only; exit 1 if anything is too large
  *
  * Why: a phone photo is 4–12 MB and 4000+ pixels wide. The site never shows a
  * photo wider than 1920px, so the rest is weight in the repository — slower
  * clones, slower builds. It also carries the phone's metadata, which can
  * include where the picture was taken. Re-encoding drops that.
  *
- * The publish workflow runs this on every push to main, so nobody has to
- * remember to. A photo is rewritten at most once: afterwards it is inside the
- * limits and is never touched again.
+ * The publish workflow runs this on its own copy before every build and commits
+ * nothing, so photos uploaded in the editor stay in the repository as uploaded
+ * (a commit rewriting them would change a piece under Samantha's open editor).
+ * When adding photos by hand or with Claude, run it on the new photos' folder
+ * before committing, so their originals never enter the history.
+ *
+ * A photo is rewritten at most once: afterwards it is inside the limits and is
+ * never touched again.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -25,6 +31,15 @@ const ASSETS = join(ROOT, 'src/assets');
 const MAX_EDGE = 2500;
 
 const check = process.argv.includes('--check');
+
+/** Folders or files to look at, relative to the repository; all of src/assets if none. */
+const targets = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => join(ROOT, a));
+for (const t of targets) {
+  if (!t.startsWith(ASSETS)) {
+    console.error(`${relative(ROOT, t)} is not under src/assets.`);
+    process.exit(2);
+  }
+}
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -58,7 +73,9 @@ function hasGps(exif: Buffer | undefined): boolean {
 let changed = 0;
 let saved = 0;
 
-for (const file of walk(ASSETS)) {
+const files = (targets.length ? targets : [ASSETS]).flatMap((t) => (statSync(t).isDirectory() ? walk(t) : [t]));
+
+for (const file of files) {
   const before = statSync(file).size;
   const input = readFileSync(file);
   const meta = await sharp(input).metadata();

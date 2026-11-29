@@ -33,6 +33,30 @@ export interface SeoTags {
   noindex: boolean;
 }
 
+/** Shorter than this, a description reads to Google as missing. */
+export const MIN_DESCRIPTION = 20;
+
+/** Said by a page whose own words are missing. Also the shop's own description. */
+export const FALLBACK_DESCRIPTION = `Handmade statement rings, designed and cast by hand in ${LOCALITY}, Canada.`;
+
+/**
+ * A page's description, never empty or too thin to use. The content decides
+ * what a page says; this only makes sure a missing or one-word description
+ * (a new piece listed before its text is written) cannot reach Google as
+ * nothing — or stop a publish, which checks every page has one.
+ */
+export function describe(written: string | undefined, fallback = FALLBACK_DESCRIPTION): string {
+  const text = (written ?? '').replace(/\s+/g, ' ').trim();
+  if (text.length >= MIN_DESCRIPTION) return text;
+  if (!text) return fallback;
+  return `${/[.!?…]$/.test(text) ? text : `${text}.`} ${fallback}`;
+}
+
+/** The same, for a piece: falls back to its own name rather than the shop's. */
+export function pieceDescription(written: string, title: string): string {
+  return describe(written, `${title}, handmade by ${SITE_NAME} in ${LOCALITY}.`);
+}
+
 export function canonical(path: string): string {
   const p = path.startsWith('/') ? path : `/${path}`;
   return p === '/' ? `${SITE_URL}/` : `${SITE_URL}${p.replace(/\/$/, '')}`;
@@ -43,7 +67,7 @@ export function buildSeo(input: SeoInput, fallbackImage?: { url: string; alt: st
     input.path === '/' ? `${SITE_NAME} — ${BRAND_TAGLINE}` : `${input.title} — ${SITE_NAME}`;
   return {
     title,
-    description: input.description,
+    description: describe(input.description),
     canonical: canonical(input.path),
     image: input.image ?? fallbackImage?.url,
     imageAlt: input.imageAlt ?? fallbackImage?.alt ?? `${SITE_NAME} — ${BRAND_TAGLINE}`,
@@ -62,7 +86,7 @@ export function organizationLd() {
     '@type': 'Organization',
     name: SITE_NAME,
     url: SITE_URL,
-    description: `Handmade statement rings, designed and cast by hand in ${LOCALITY}, Canada.`,
+    description: FALLBACK_DESCRIPTION,
     address: { '@type': 'PostalAddress', addressLocality: LOCALITY, addressCountry: COUNTRY },
   };
 }

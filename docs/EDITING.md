@@ -62,8 +62,8 @@ box.
 6. Write the **Description**. **Save**.
 7. When you're happy: **Status** → *Published* → **Save**.
 
-**Photos** can come straight from your phone. They are made smaller for you a
-minute after you save, and the location your phone records in a photo never
+**Photos** can come straight from your phone. They're made smaller for the
+website automatically, and the location your phone records in a photo never
 reaches the website.
 
 **A line across the top of every page.** **Site details** → *Notices across
@@ -96,9 +96,9 @@ one, drag to reorder.
    address stays put unless you change it yourself.
 3. **If the editor ever offers to "create a new branch", say no.** Press
    Cancel, reload the page, and make the change again. It happens when
-   something else changed the same piece while you had it open (the site
-   shrinking the photos you just added, or the piece selling). A "branch" is a
-   private copy: what you save there never reaches the shop.
+   something else changed the same piece while you had it open — the piece
+   selling while you were editing it, for example. A "branch" is a private
+   copy: what you save there never reaches the shop.
 
 ### After you press Save
 
