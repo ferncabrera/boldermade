@@ -11,7 +11,7 @@ options:
     note: >-
       Pick-up is in Toronto, so it suits customers in or near the GTA. I'll
       email you to arrange a time.
-  - label: Oceania (DM or email for discounted shipping)
+  - label: Oceania
     countries:
       - AU
       - FJ
@@ -53,15 +53,6 @@ options:
     perOrder: 3500
     perItem: 0
     pickup: false
-  - label: Ontario delivery (untracked)
-    countries:
-      - CA
-    regions:
-      - 'ON'
-    perOrder: 500
-    perItem: 0
-    pickup: false
-    note: For Ontario addresses only.
   - label: Ontario delivery (tracked)
     countries:
       - CA
