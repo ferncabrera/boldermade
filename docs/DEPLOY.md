@@ -250,11 +250,20 @@ browser, so only real visits to the real shop are counted.
 
 ### Cloudflare Web Analytics — recommended, no trade-off
 
-1. Cloudflare dashboard → Analytics & Logs → **Web Analytics** → Add a site →
-   `www.boldermade.ca`. If it offers to add its script automatically, decline:
-   the site adds it itself, and both would count every visit twice.
-2. Copy the **token** from the snippet it shows.
-3. Repository variable `PUBLIC_CF_ANALYTICS_TOKEN` = that token. It is in every
+1. Cloudflare dashboard → Analytics & Logs → **Web Analytics**. Because the
+   domain is on Cloudflare, `boldermade.ca` is likely already there, switched
+   on by Cloudflare itself; otherwise **Add a site**. Open it with **Manage
+   site**.
+2. Under *Real User Measurements (RUM)* choose **Enable with JS Snippet
+   installation** → **Update**. The other "Enable" choices make Cloudflare
+   inject its own copy into every page of the zone — staging and the editor
+   included — on top of the site's, and the privacy page would not know about
+   it. (As found on 29 November it was set to *Enable, excluding visitor data
+   in the EU*.)
+3. Expand **Advanced Options** and copy the **token** from the snippet:
+   `data-cf-beacon='{"token": "…"}'`. A snippet for `boldermade.ca` also works
+   on `www.`.
+4. Repository variable `PUBLIC_CF_ANALYTICS_TOKEN` = that token. It is in every
    page from the next publish after `DEPLOY_TARGET` is `production`.
 
 To let Samantha see it without the rest of the Cloudflare account: Manage
@@ -294,13 +303,21 @@ came, and what sold", and the privacy page follows on the next publish.
    Toronto, currency CAD → a **Web** data stream for `https://www.boldermade.ca`.
    Leave *Enhanced measurement* on.
 2. Copy the **Measurement ID** (`G-…`) → repository variable
-   `PUBLIC_GA_MEASUREMENT_ID`. A value that is not of that form is ignored, with
-   a warning in the build log.
+   `PUBLIC_GA_MEASUREMENT_ID`. Not the `GTM-…` ID: since 2026 Google may say
+   *"Your Google tag has been upgraded to a Tag Manager container"* and show
+   a `GTM-` container whose destination is the data stream. The `G-` ID is
+   the stream's (Admin → Data streams). A value that is not `G-…` is ignored,
+   with a warning in the build log. Ignore Tag Manager's *Finish connecting
+   your website* and *Install Tag Manager*: the site loads the Google tag
+   itself, and must not load it a second way.
 3. In the property's Admin (menu names move; these are where they were):
-   - *Data streams → the stream → Configure tag settings → List unwanted
-     referrals*: add `checkout.stripe.com`. Otherwise every sale is credited to
-     Stripe instead of to wherever the customer came from.
-   - *Data retention*: 14 months instead of the default 2.
+   - *Unwanted referrals* — **not needed.** The site marks a visit arriving
+     from `stripe.com` (a customer back from paying) with `ignore_referrer`,
+     which is what that list does, so a sale stays credited to wherever the
+     customer came from. After the Tag Manager upgrade the list may not even
+     be offered.
+   - *Data collection and modification → Data retention*: 14 months instead
+     of the default 2.
    - *Product links → Search Console links*: link the property.
    - Leave *Google Signals* off.
 4. After the next publish: open the shop, look at a piece, add it to the cart.

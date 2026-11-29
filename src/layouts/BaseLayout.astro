@@ -86,7 +86,18 @@ const searchConsole = live ? import.meta.env.PUBLIC_GSC_VERIFICATION : undefined
         window.gtag('consent', 'default', { ...never, analytics_storage: 'granted' });
         window.gtag('consent', 'default', { ...never, analytics_storage: 'denied', region: consentFirst });
         window.gtag('js', new Date());
-        window.gtag('config', gaId, { allow_google_signals: false, allow_ad_personalization_signals: false });
+        // Coming back from Stripe's payment page is not a visit from Stripe.
+        // Without this, every sale would be credited to "stripe.com" instead
+        // of to wherever the customer came from. It is what Google's
+        // "unwanted referrals" list does, without depending on its settings
+        // screens. Any value turns it on, so it is left out otherwise.
+        let fromPayment = false;
+        try { fromPayment = /(^|\.)stripe\.com$/.test(new URL(document.referrer).hostname); } catch (e) {}
+        window.gtag('config', gaId, {
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false,
+          ...(fromPayment ? { ignore_referrer: true } : {}),
+        });
       </script>
     )}
     {gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} />}
