@@ -19,13 +19,15 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 | Cloudflare Access on `staging.boldermade.ca` | ✅ created ahead of the hostname |
 | Stripe (sandbox), Resend | ✅ working locally: checkout, webhook, sold-out guard and order email verified by Fern |
 | Staging | ✅ `boldermade-staging` deployed to `staging.boldermade.ca` on 28 Nov (first deploy: 3m14s from merge) |
-| Staging secrets, sandbox webhook, checkout test on staging | ❌ next — steps 5–7 below |
+| Staging secrets, sandbox webhook, checkout test on staging | ✅ 28 Nov, reported by the account-setup session: a sandbox purchase on staging (bolder bird, size 12), webhook 200, order email received |
 | The editor's sign-in (a GitHub App and three secrets) | ✅ working on staging since 29 Nov: sign-in, saves, photos, deleting a piece, a refused save ([VALIDATION.md](VALIDATION.md) §7). Samantha has signed in with her own account |
+| Analytics | ✅ 29 Nov: Cloudflare Web Analytics (set to the manual snippet) and Google Analytics 4 (`G-CDE6B2Z2N4`, Search Console linked, 14-month retention); both repository variables set. Counting starts with the first production build |
 | Production | ❌ not deployed; its route is commented out |
 
-Stripe has been exercised for real, locally, and the deploy to Cloudflare has
-run for real. What has not been seen yet is the deployed Worker doing its job:
-steps 5–7 below.
+Stripe has been exercised for real, locally and on staging. What has not been
+seen yet is production: live keys, the live webhook, the stock commit after a
+sale (production only, by design), and the real domain — the cutover checklist
+below.
 
 ---
 
@@ -559,17 +561,19 @@ the holiday season; a quiet weekday morning.
 
 **The week before**
 
-- [ ] Stripe account activated in Samantha's name; a live payment and refund done by hand
+- [x] Stripe account activated in Samantha's name (28 Nov)
+- [ ] A live payment and refund done by hand
 - [x] Real shipping rates entered; "provisional" unticked — all seven Squarespace options, copied in full on 29 November
 - [ ] Policies and sizing page signed off; "Still a draft" unticked on each
-- [ ] Lead time filled in on made-to-order rings
+- [x] Lead time filled in on made-to-order rings (29 Nov: bolder bird and drippy honey; *toad ring*, a draft, needs one before it is published)
 - [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`, the three `KEYSTATIC_*`)
 - [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
-- [ ] Search Console property verified by DNS; current rankings exported as a baseline
-- [ ] Analytics decided and its variable(s) set ([Analytics](#analytics)); preflight warns while a production build counts no visits
-- [ ] Samantha has signed in to the editor on staging and made a change herself — including one with a photo from her phone — and watched it appear
+- [x] Search Console property verified by DNS (28 Nov), and linked to Google Analytics (29 Nov)
+- [ ] Current rankings exported as a baseline (Search Console → Performance → Export)
+- [x] Analytics decided and both variables set (29 Nov, [Analytics](#analytics))
+- [ ] Samantha has signed in to the editor on staging (done 29 Nov) and made a change herself — including one with a photo from her phone — and watched it appear
 - [ ] She has also made one change by asking Claude, so she knows the second route
-- [ ] Test pieces deleted in the editor (`git ls-files content/products` shows only real pieces)
+- [x] Test pieces deleted in the editor (29 Nov)
 - [ ] The GitHub App has the `https://www.boldermade.ca/api/keystatic/github/oauth/callback` redirect URI (app settings)
 
 **On the day**
