@@ -2,17 +2,20 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ShopListing from '../../components/ShopListing.astro';
 import { getPublishedProducts, getCollections, sortForShop } from '../../lib/catalog.ts';
+import { getShopPage } from '../../lib/content.ts';
 import { breadcrumbLd } from '../../lib/seo.ts';
 
 const products = sortForShop(await getPublishedProducts());
 const collections = await getCollections();
+// Its words are content, like every other page's: Pages → Shop page in the editor.
+const page = await getShopPage();
 ---
 
 <BaseLayout
-  title="Shop"
-  description="Every bolder piece currently available — one-of-a-kind rings and made-to-order designs, handmade in Toronto. Prices in CAD, shipping worldwide."
+  title={page.seoTitle || page.heading}
+  description={page.seoDescription}
   path="/shop"
   jsonLd={[breadcrumbLd([{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }])]}
 >
-  <ShopListing heading="Shop" eyebrow="the experimental collection" products={products} collections={collections} />
+  <ShopListing heading={page.heading} eyebrow={page.eyebrow} products={products} collections={collections} />
 </BaseLayout>

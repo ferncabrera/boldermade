@@ -31,7 +31,7 @@ stone, care, alt text and SEO fields are safe to change here at any time.
 |---|---|
 | A piece (name, price, stock, photos, description) | `content/products/<slug>.mdoc` |
 | Collections (e.g. a sale) | `content/collections/<slug>.yaml` |
-| Home, FAQ + About, Customs, Contact | `content/pages/*.yaml` |
+| Home, Shop, FAQ + About, Customs, Contact | `content/pages/*.yaml` |
 | Ring sizing, the three policies | `content/pages/sizing.mdoc`, `content/policies/*.mdoc` |
 | Shipping options, and countries shipped to by quote | `content/settings/shipping.yaml` |
 | Logo, email, social links, the notices across the top | `content/site.yaml` |
