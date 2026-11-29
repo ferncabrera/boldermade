@@ -31,11 +31,22 @@ npm run test:all
 | You should see | Meaning |
 |---|---|
 | `tsc` prints nothing | Types are sound |
-| `Tests  71 passed` | Pricing, shipping options, stock edits and the content rules behave |
+| `Tests  90 passed` | Pricing, shipping options, stock edits and the content rules behave |
 | `removed … unused original photos` in the build output | Only resized photos are deployed |
-| `85 passed` | Cart, forms, webhook, every page and every old address work on the real Workers runtime |
+| `100 passed`, `1 skipped` | Cart, forms, webhook, every page and every old address work on the real Workers runtime. The skipped one needs Google Analytics in the build (below) |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
+
+**The live site's build, analytics included.** Until cutover, GitHub builds
+only staging, which carries no analytics, so this is the one way to test what
+production will serve:
+
+```bash
+NOINDEX=0 PUBLIC_GA_MEASUREMENT_ID=G-CDE6B2Z2N4 PUBLIC_CF_ANALYTICS_TOKEN=<the token> npm run test:e2e
+```
+
+`101 passed` (29 November). Run it again before cutover if anything about
+analytics, the layout or the tests has changed.
 
 If this passes, the rest of this page is you seeing it with your own eyes.
 

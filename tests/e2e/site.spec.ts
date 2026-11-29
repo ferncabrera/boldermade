@@ -1,12 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { catalog, redirects, sitemapPaths } from './fixtures.ts';
 
+/**
+ * The analytics scripts a production build loads. The test browser is kept
+ * from reaching them (playwright.config.ts), and says so as a console error
+ * ("Failed to load resource: net::ERR_NAME_NOT_RESOLVED") on every page. That
+ * is the block working, not a fault in the page.
+ */
+const BLOCKED_ANALYTICS = /^https:\/\/(www\.googletagmanager\.com\/gtag\/js\?|static\.cloudflareinsights\.com\/beacon\.min\.js$)/;
+
 test.describe('every page', () => {
   for (const path of sitemapPaths()) {
     test(`${path} renders cleanly`, async ({ page }) => {
       const problems: string[] = [];
       page.on('pageerror', (e) => problems.push(`script error: ${e.message}`));
-      page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+      page.on('console', (m) => {
+        if (m.type() === 'error' && !BLOCKED_ANALYTICS.test(m.location().url)) problems.push(`console: ${m.text()}`);
+      });
       page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
 
       const response = await page.goto(path, { waitUntil: 'networkidle' });

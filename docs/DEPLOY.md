@@ -262,11 +262,15 @@ browser, so only real visits to the real shop are counted.
    included — on top of the site's, and the privacy page would not know about
    it. (As found on 29 November it was set to *Enable, excluding visitor data
    in the EU*.)
-3. Expand **Advanced Options** and copy the **token** from the snippet:
+3. Expand **Advanced Options**. Cloudflare shows a whole snippet; the site
+   needs only the **token** in it, the 32 letters and digits in
    `data-cf-beacon='{"token": "…"}'`. A snippet for `boldermade.ca` also works
    on `www.`.
-4. Repository variable `PUBLIC_CF_ANALYTICS_TOKEN` = that token. It is in every
-   page from the next publish after `DEPLOY_TARGET` is `production`.
+4. Repository variable `PUBLIC_CF_ANALYTICS_TOKEN` = the token alone. Anything
+   else, the whole snippet included, is left out of the build with a warning
+   in its log. The site writes its own tag, the same as Cloudflare's snippet.
+   It is in every page from the next publish after `DEPLOY_TARGET` is
+   `production`.
 
 To let Samantha see it without the rest of the Cloudflare account: Manage
 Account → Members → invite her with the read-only *Analytics* role.
@@ -584,6 +588,7 @@ Squarespace site keeps answering until the last visitor's DNS has moved.
 *Preparation — changes nothing a customer can see. Can be done days ahead.*
 
 - [ ] Cloudflare → SSL/TLS → Edge Certificates shows an **active** certificate covering `boldermade.ca` and `*.boldermade.ca`
+- [ ] The live site's build, analytics included, passes the browser tests ([VALIDATION.md](VALIDATION.md) §1). GitHub builds only staging until `DEPLOY_TARGET` changes, so nothing else tests it before the first live publish
 - [ ] From your machine: `npm run deploy`. With the production route still commented out, this creates the `boldermade` Worker with no address
 - [ ] Set its secrets: `npx wrangler secret put <NAME> --env=""` for each row in [Secrets](#secrets)
 - [ ] Stripe, live mode: add the webhook endpoint `https://www.boldermade.ca/api/webhook` (events `checkout.session.completed` and `checkout.session.async_payment_succeeded`) and set its signing secret
