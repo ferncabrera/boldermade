@@ -567,8 +567,8 @@ the holiday season; a quiet weekday morning.
 
 - [x] Stripe account activated in Samantha's name (28 Nov)
 - [ ] A live payment and refund done by hand
-- [x] Real shipping rates entered; "provisional" unticked — all seven Squarespace options, copied in full on 29 November
-- [ ] Policies and sizing page signed off; "Still a draft" unticked on each
+- [x] Real shipping rates entered; "provisional" unticked — copied from Squarespace, then settled on 29 November: five options, every parcel tracked (no untracked delivery; Norway in Tracked International with the rest; Oceania a flat $40)
+- [ ] Policies and sizing page signed off; "Still a draft" unticked on each — shipping done 29 Nov; returns, privacy and sizing still to read
 - [x] Lead time filled in on made-to-order rings (29 Nov: bolder bird and drippy honey; *toad ring*, a draft, needs one before it is published)
 - [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`, the three `KEYSTATIC_*`)
 - [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
@@ -578,7 +578,7 @@ the holiday season; a quiet weekday morning.
 - [ ] Samantha has signed in to the editor on staging (done 29 Nov) and made a change herself — including one with a photo from her phone — and watched it appear
 - [ ] She has also made one change by asking Claude, so she knows the second route
 - [x] Test pieces deleted in the editor (29 Nov)
-- [ ] The GitHub App has the `https://www.boldermade.ca/api/keystatic/github/oauth/callback` redirect URI (app settings)
+- [x] The GitHub App has the `https://www.boldermade.ca/api/keystatic/github/oauth/callback` redirect URI (app settings; confirmed 29 Nov)
 
 **On the day**
 
@@ -592,7 +592,7 @@ Squarespace site keeps answering until the last visitor's DNS has moved.
 - [ ] From your machine: `npm run deploy`. With the production route still commented out, this creates the `boldermade` Worker with no address
 - [ ] Set its secrets: `npx wrangler secret put <NAME> --env=""` for each row in [Secrets](#secrets)
 - [ ] Stripe, live mode: add the webhook endpoint `https://www.boldermade.ca/api/webhook` (events `checkout.session.completed` and `checkout.session.async_payment_succeeded`) and set its signing secret
-- [ ] Stripe, live mode → Settings → Payment methods: cards, wallets and (if she wants it, as on Squarespace) Klarna **on** — Stripe confirms it at checkout like a card ([Stripe](https://docs.stripe.com/payments/klarna)); anything that settles days later, such as pre-authorised debit, **off**: the site does not hold a one-off piece while such a payment settles, so it could be sold twice. (If one is ever on, the webhook still records the sale when the money arrives.)
+- [ ] Stripe, live mode → Settings → Payment methods: cards, wallets and (if she wants it, as on Squarespace) Klarna **on** (it is, 29 Nov) — Stripe confirms it at checkout like a card ([Stripe](https://docs.stripe.com/payments/klarna)); anything that settles days later, such as pre-authorised debit, **off**: the site does not hold a one-off piece while such a payment settles, so it could be sold twice. (If one is ever on, the webhook still records the sale when the money arrives.)
 - [ ] Cloudflare → Rules → Redirect Rules: hostname equals `boldermade.ca` → `https://www.boldermade.ca` + the path, 301, preserve query string. It does nothing until the bare domain is proxied
 - [ ] Merge the pull request that uncomments the production `[[routes]]` block. While `DEPLOY_TARGET` is unset this only redeploys staging
 

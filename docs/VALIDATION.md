@@ -81,7 +81,7 @@ notes on the customs page, the header on one line.
 3. On **alien ring**, add → its **+** is disabled: there is only one.
 4. **Shipping to** → choose **Australia**: one option, $40, already chosen.
 5. Choose **Canada** → a **Province** list appears and nothing is priced until
-   you pick one. Pick **Ontario**: four delivery options, from free pick-up to
+   you pick one. Pick **Ontario**: three delivery options, from free pick-up to
    $20 tracked. "Ontario delivery (tracked)" is $10 plus $5 an item. Pick
    **British Columbia** instead and only "Canada-wide, tracked" remains.
 6. Choose **United States — by quote**: no total and no Checkout button, only
@@ -228,7 +228,7 @@ npm run dev:worker
 5. Go back, put bolder bird in the cart and choose **Local pick-up** → Stripe
    asks for no address and adds no shipping; the pick-up note is beside the Pay
    button, and the order email says no address was taken.
-6. Choose **Ontario delivery (untracked)** and, on Stripe's page, enter an
+6. Choose **Ontario delivery (tracked)** and, on Stripe's page, enter an
    address in another province → it goes through (Stripe can only restrict by
    country), and the order email carries a ⚠ line saying so.
 7. Start a checkout for a one-off piece and abandon it. In the Stripe dashboard
