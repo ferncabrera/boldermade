@@ -263,6 +263,7 @@ Each was reproduced first, then verified after the change.
 | F17 | **CMS saves never appeared in dev.** The catalogue was cached for the life of the process, so an edit in Keystatic changed the file but not the page until the server restarted | Edited a price; page unchanged | Cache disabled in dev; verified an edit shows on the next request |
 | F18 | **A new piece with no description could not be published.** Its page had an empty search description, which only a browser test checked, so the publish failed with a message about meta tags — found by Fern's first test piece, 29 Nov | Editor test on staging | Every page falls back to a description of its own (a piece: from its name); unit-tested. The browser test still holds every page to it |
 | F19 | **The editor refused a second save of a piece with a new photo** ("create a new branch"), because the workflow committed a shrunk copy of the photo a minute after the first save — 29 Nov | Editor test on staging | The workflow shrinks its own copy for the build and commits nothing; `permissions: contents: read` |
+| F20 | **A photo placed inside a description would be shown broken**, and fail the publish: the editor's rich-text fields offered an image button, and saved the picture where the site cannot serve it — 29 Nov, on a draft, so nothing broke | Editor test on staging | Images are switched off in all five rich-text fields; a piece's photos go in its Photos list |
 
 ---
 

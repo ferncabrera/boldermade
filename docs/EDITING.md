@@ -13,9 +13,23 @@ Either way the change appears on the site **about three minutes** later.
 
 ## The editor
 
-**Where:** `boldermade.ca/keystatic` — bookmark it. (Until the new site is
-live it is at `staging.boldermade.ca/keystatic`.) It works on your phone; a
+**Where:** `boldermade.ca/keystatic` — bookmark it. It works on your phone; a
 laptop is more comfortable for long text.
+
+**Until the new site is live**, the editor is at
+`staging.boldermade.ca/keystatic`, and Squarespace is still your shop. So for
+now:
+
+- **On Squarespace, as usual:** prices, sales, stock, descriptions and photos
+  of your pieces, and new pieces for sale. On launch day Fern copies all of it
+  across.
+- **In the new editor** — and it will all be there on launch day: your
+  policies (untick *Still a draft* on each one you're happy with), the pages,
+  the notices across the top, shipping, and each piece's lead time,
+  materials, stone, care notes and photo descriptions.
+
+**After launch** there is only one place: `boldermade.ca/keystatic`. The
+staging address stops letting you in, and Squarespace is done with.
 
 **Signing in:** press **Log in with GitHub**. Fern sets up the GitHub account
 with you once; after that the editor remembers you.
