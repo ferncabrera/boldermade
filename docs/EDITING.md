@@ -41,7 +41,7 @@ with you once; after that the editor remembers you.
 | **Pieces** | every ring and pendant: name, photos, price, stock, description |
 | **Collections** | groups of pieces with their own page, like *before the melt sale* |
 | **Shipping rates** | your shipping options, and the places you ship to by quote |
-| **Home page**, **FAQ + About**, **Customs page**, **Contact page**, **Ring sizing page** | the words and photos on each page |
+| **Home page**, **Shop page**, **FAQ + About**, **Customs page**, **Contact page**, **Ring sizing page** | the words and photos on each page, and what Google shows for it |
 | **Shipping policy**, **Returns policy**, **Privacy policy** | your policies |
 | **Site details** | logo, email, Instagram, and the notices across the top |
 

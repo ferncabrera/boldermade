@@ -6,10 +6,9 @@
 # address and picks one.
 #
 # The full list of the first "Tracked International" was added on 29 November
-# 2026, from a second screenshot: the same 20 countries, in Squarespace's order.
-#
-# New Zealand is in two options, Oceania and Tracked International, exactly as
-# it was on Squarespace, so a customer there is offered both.
+# 2026, from a second screenshot, in Squarespace's order. Squarespace also had
+# New Zealand in it, besides Oceania; it is in Oceania only, as decided the
+# same day.
 provisional: false
 options:
   - label: Local pick-up
@@ -45,7 +44,6 @@ options:
       - IE
       - GB
       - BS
-      - NZ
       - FR
       - ES
       - CH

@@ -116,7 +116,7 @@ export default config({
     brand: { name: 'bolder' },
     navigation: {
       Shop: ['products', 'collections', 'shipping'],
-      Pages: ['home', 'about', 'customs', 'contact', 'sizing'],
+      Pages: ['home', 'shop', 'about', 'customs', 'contact', 'sizing'],
       Policies: ['shippingPolicy', 'returnsPolicy', 'privacyPolicy'],
       Site: ['site'],
     },
@@ -270,6 +270,16 @@ export default config({
         ),
         storyHeading: fields.text({ label: 'Story heading' }),
         storyBody: fields.text({ label: 'Story text', multiline: true }),
+        ...seo,
+      },
+    }),
+
+    shop: singleton({
+      label: 'Shop page',
+      path: 'content/pages/shop',
+      schema: {
+        eyebrow: fields.text({ label: 'Small line above the heading' }),
+        heading: fields.text({ label: 'Heading', validation: { isRequired: true } }),
         ...seo,
       },
     }),

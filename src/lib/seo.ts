@@ -37,7 +37,7 @@ export interface SeoTags {
 export const MIN_DESCRIPTION = 20;
 
 /** Said by a page whose own words are missing. Also the shop's own description. */
-export const FALLBACK_DESCRIPTION = `Handmade statement rings, designed and cast by hand in ${LOCALITY}, Canada.`;
+export const FALLBACK_DESCRIPTION = `Handmade statement rings, designed and finished by hand in ${LOCALITY}, Canada.`;
 
 /**
  * A page's description, never empty or too thin to use. The content decides

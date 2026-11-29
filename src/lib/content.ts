@@ -47,6 +47,10 @@ export async function getCustoms() {
   return { ...c, gallery: photoList(c.gallery), notes: [...(c.notes ?? [])] };
 }
 
+export async function getShopPage() {
+  return need('Shop page', reader.singletons.shop.read());
+}
+
 export async function getContact() {
   return need('Contact page', reader.singletons.contact.read());
 }
