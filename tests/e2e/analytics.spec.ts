@@ -136,6 +136,24 @@ test.describe('which analytics a build carries', () => {
     expect(statement.includes('does not use analytics')).toBe(google === -1 && !cloudflare);
   });
 
+  test('back from Stripe’s payment page is not counted as a visit from Stripe', async ({ page, request }) => {
+    const home = await (await request.get('/')).text();
+    test.skip(!home.includes('googletagmanager.com/gtag/js'), 'this build carries no Google Analytics');
+
+    const config = async (referer?: string) => {
+      await page.goto('/checkout/success?session_id=cs_test_referrer', referer ? { referer } : {});
+      return page.evaluate(() =>
+        (window as unknown as { dataLayer: ArrayLike<unknown>[] }).dataLayer
+          .map((entry) => Array.from(entry))
+          .find((entry) => entry[0] === 'config')?.[2] as Record<string, unknown>
+      );
+    };
+    expect(await config('https://checkout.stripe.com/c/pay/cs_test_referrer')).toMatchObject({ ignore_referrer: true });
+    // Any other arrival keeps its referrer: the flag must be absent, since any value turns it on.
+    expect(await config('https://www.instagram.com/')).not.toHaveProperty('ignore_referrer');
+    expect(await config()).not.toHaveProperty('ignore_referrer');
+  });
+
   test('the editor’s page carries none', async ({ request }) => {
     const editor = await (await request.get('/keystatic')).text();
     expect(editor).not.toContain('googletagmanager');
