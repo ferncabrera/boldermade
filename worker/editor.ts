@@ -31,6 +31,9 @@ type KeystaticConfig = Parameters<typeof makeGenericAPIRouteHandler>[0]['config'
  */
 const ON_GITHUB = { storage: { kind: 'github' } } as unknown as KeystaticConfig;
 
+/** The session cookie is encrypted with a key derived from KEYSTATIC_SECRET. */
+const MIN_SECRET_LENGTH = 32;
+
 export async function editorPage(request: Request, env: Env): Promise<Response> {
   return env.ASSETS.fetch(new Request(new URL('/keystatic', request.url), { headers: request.headers }));
 }
@@ -39,6 +42,11 @@ export async function editorApi(request: Request, env: Env): Promise<Response> {
   const { KEYSTATIC_GITHUB_CLIENT_ID: clientId, KEYSTATIC_GITHUB_CLIENT_SECRET: clientSecret, KEYSTATIC_SECRET: secret } = env;
   if (!clientId || !clientSecret || !secret) {
     return json({ error: 'The editor’s sign-in is not set up yet.' }, 503);
+  }
+  // Keystatic refuses a shorter key, but only after GitHub has sent the visitor
+  // back, where it would surface as an unexplained failure. Say it up front.
+  if (secret.length < MIN_SECRET_LENGTH) {
+    return json({ error: `The editor’s sign-in is set up wrongly: KEYSTATIC_SECRET must be at least ${MIN_SECRET_LENGTH} characters.` }, 503);
   }
 
   let result: Awaited<ReturnType<Handler>>;

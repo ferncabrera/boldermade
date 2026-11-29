@@ -10,7 +10,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, checkout, forms, editor, tests | ✅ 82 unit + 100 browser tests pass, locally and on GitHub |
+| Site, checkout, forms, editor, tests | ✅ 83 unit + 100 browser tests pass, locally and on GitHub |
 | Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
@@ -94,7 +94,7 @@ so the first deploy is protected from its first second. Confirm it: open
 Stripe **sandbox** key.
 
 **6. Point a webhook in the Stripe sandbox at it:**
-`https://staging.boldermade.ca/api/webhook`, event `checkout.session.completed`.
+`https://staging.boldermade.ca/api/webhook`, events `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
 Access must let Stripe through: add a second Access application for the path
 `staging.boldermade.ca/api/webhook` with a **Bypass** policy for everyone. The
 endpoint verifies Stripe's signature itself.
@@ -194,7 +194,9 @@ Account creation is in [ACCOUNTS.md](ACCOUNTS.md). On the technical side:
 
 - The site creates Checkout Sessions with inline prices. **No products, prices
   or shipping rates need to exist in the Stripe dashboard.**
-- One webhook endpoint per environment, event `checkout.session.completed`.
+- One webhook endpoint per environment, sending `checkout.session.completed` and `checkout.session.async_payment_succeeded`. The
+  second only ever arrives for a payment method that settles days later; it is
+  subscribed so that turning such a method on can never lose an order.
 - Turn on **customer email receipts** (Settings → Emails). The site emails
   Samantha; Stripe emails the customer.
 - Shipping: the customer picks the destination in the cart. Stripe is given
@@ -224,14 +226,16 @@ happen.
 ## Analytics
 
 What Squarespace showed in one place now comes from four, each better at its
-part. All are free. None is switched on yet.
+part. All are free. **Decided 29 November: both site tags on** — Cloudflare Web
+Analytics and Google Analytics 4. Neither counts anything until its variable is
+set (below), and then only on the live site.
 
 | Squarespace panel | Now | Needs |
 |---|---|---|
 | Sales, revenue, orders, refunds | **Stripe** dashboard and phone app — the record of what was actually paid | nothing; it is on |
 | Search keywords | **Google Search Console** | nothing; verified, under Samantha's Google account |
 | Traffic, sources, countries, devices, popular pages | **Cloudflare Web Analytics** — no cookies, counts every visitor | a token (below) |
-| Purchase funnel, sales by product, traffic → sales, form conversions | **Google Analytics 4** | a measurement ID (below), and a decision about cookies |
+| Purchase funnel, sales by product, traffic → sales, form conversions | **Google Analytics 4** | a measurement ID (below) |
 
 Both site tags are left out of staging builds, the editor's page, and the test
 browser, so only real visits to the real shop are counted.
@@ -248,7 +252,7 @@ browser, so only real visits to the real shop are counted.
 To let Samantha see it without the rest of the Cloudflare account: Manage
 Account → Members → invite her with the read-only *Analytics* role.
 
-### Google Analytics 4 — optional; read the trade-off first
+### Google Analytics 4 — on; the cookie trade-off, as accepted
 
 **What it adds:** the path from looking at a piece to buying it. The shop
 reports five moments (`src/lib/analytics.ts`): a piece viewed, added to or
@@ -270,9 +274,10 @@ banner, and the privacy policy used to say "no tracking cookies". So:
   so it stays true either way. Samantha should read it once GA is on.
 
 I am not a lawyer, and "Quebec needs a yes first" is a cautious reading of Law
-25, not advice. If she wants those visitors counted properly, the next step is
-a consent banner; if she would rather set no cookies at all, leave GA4 off —
-Cloudflare plus Stripe already answers "how many came, and what sold".
+25, not advice. If she later wants those visitors counted properly, the next
+step is a consent banner. If she would rather set no cookies at all, unset
+`PUBLIC_GA_MEASUREMENT_ID`: Cloudflare plus Stripe still answers "how many
+came, and what sold", and the privacy page follows on the next publish.
 
 **To switch it on:**
 
@@ -339,16 +344,22 @@ is not a number) before Save.
 
 ### Setting it up — once
 
-**1. Create a GitHub App.** Signed in as the repository's owner: GitHub →
-Settings → Developer settings → GitHub Apps → **New GitHub App**.
+The order matters: the secrets go on before the app is installed, because
+installing it signs you straight in.
+
+**1. Create a GitHub App.** Signed in as the repository's owner:
+https://github.com/settings/apps/new (Settings → Developer settings → GitHub
+Apps → New GitHub App).
 
 | Field | Value |
 |---|---|
 | GitHub App name | anything unused, e.g. `bolder editor` |
 | Homepage URL | `https://www.boldermade.ca/keystatic` |
-| Callback URL — add both | `https://staging.boldermade.ca/api/keystatic/github/oauth/callback` and `https://www.boldermade.ca/api/keystatic/github/oauth/callback` |
+| Callback URL | `https://staging.boldermade.ca/api/keystatic/github/oauth/callback` — **first**: installing the app sends you to the first one |
+| Add Callback URL | `https://www.boldermade.ca/api/keystatic/github/oauth/callback` |
 | Expire user authorization tokens | **on** (the default). Sign-in fails with "Authorization failed" if it is off |
-| Request user authorization (OAuth) during installation | on |
+| Request user authorization (OAuth) during installation | **on** |
+| Enable Device Flow, Setup URL, Redirect on update | off / blank |
 | Webhook → Active | **off** |
 | Repository permissions | **Contents: Read and write**, **Pull requests: Read-only**, Metadata: Read-only (set for you). Nothing else |
 | Where can this GitHub App be installed? | **Any account** |
@@ -362,23 +373,34 @@ write to.
 
 **2. From the app's page:** copy the **Client ID**, press **Generate a new
 client secret** and copy it (shown once), and note the app's short name — the
-last part of its public address, `github.com/apps/<this>`.
+last part of its public address, `github.com/apps/<this>`. No private key is
+needed.
 
-**3. Install it:** the app's page → **Install App** → the account that owns
-this repository → **Only select repositories** → `boldermade`.
-
-**4. Give both Workers the three secrets** (never in a file, never in chat):
+**3. Give the staging Worker the three secrets** (never in a file, never in
+chat), from this repository's folder:
 
 ```bash
-npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_ID --env staging
-npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_SECRET --env staging
-openssl rand -hex 32          # copy the output…
-npx wrangler secret put KEYSTATIC_SECRET --env staging    # …and paste it here
+npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_ID --env staging       # paste the Client ID
+npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_SECRET --env staging   # paste the client secret
+openssl rand -hex 32 | npx wrangler secret put KEYSTATIC_SECRET --env staging
 ```
 
-Repeat with `--env=""` for production once that Worker exists (cutover
-preparation). The client ID and secret are the same for both; generate a
-separate `KEYSTATIC_SECRET` for each. A secret takes effect at once — no deploy.
+The last line makes up the session key and stores it without it ever being
+shown. It must be **at least 32 characters** (this gives 64); a shorter one is
+refused with a message saying so. Without `openssl`:
+`node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))" | npx wrangler secret put KEYSTATIC_SECRET --env staging`.
+Or in the dashboard: Workers & Pages → `boldermade-staging` → Settings →
+Variables and Secrets → Add, type *Secret*. A secret takes effect at once — no
+deploy — and later deploys keep it.
+
+For production, at cutover preparation, the same three with `--env=""`: the
+same client ID and secret, and a **new** `KEYSTATIC_SECRET`.
+
+**4. Install it:** the app's page → **Install App** → the account that owns
+this repository → **Only select repositories** → `boldermade` → Install.
+GitHub then asks you to authorise the app and sends you to staging's callback:
+you land in the editor at `staging.boldermade.ca/keystatic`, signed in.
+(Cloudflare Access may ask you to log in on the way; that is fine.)
 
 **5. Set the repository variable `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG`** to the
 short name from step 2 (GitHub → Settings → Secrets and variables → Actions →
@@ -386,17 +408,36 @@ Variables). The editor works without it, but if the app is ever not installed
 on the repository, the "install it" links the editor shows go nowhere. It is
 read at build time, so it takes effect on the next publish.
 
-**6. Samantha:** a GitHub account, invited to this repository with the
-**Write** role (Settings → Collaborators). To use the editor on *staging* she
-must also be on the Cloudflare Access list for `staging.boldermade.ca`; the
-live site needs neither.
+**6. Samantha:** a GitHub account of her own (free). GitHub may ask her to
+turn on two-step sign-in; a passkey on her phone is the easiest. Then this
+repository → Settings → Collaborators → **Add people** → her username, and she
+accepts the emailed invitation. On a repository owned by a personal account
+there is no role to choose: a collaborator can push, which is what Save needs.
+She signs in with **Log in with GitHub** → **Authorize**; she installs nothing.
+To use the editor on *staging* she must also be on the Cloudflare Access list
+for `staging.boldermade.ca`; the live site needs neither.
 
 **7. Do not require pull requests on `main`.** A branch rule that blocks direct
 pushes blocks her Save too.
 
+**If it does not work:**
+
+| You see | Cause |
+|---|---|
+| `{"error":"The editor’s sign-in is not set up yet."}` | one of the three secrets is missing, or misnamed (step 3) |
+| `…KEYSTATIC_SECRET must be at least 32 characters` | step 3, last line |
+| GitHub: "The redirect_uri is not associated with this application" | a callback URL is mistyped (step 1) |
+| "Authorization failed" | *Expire user authorization tokens* is off, or the client secret is wrong |
+| The editor says the repository is not found, or offers to install the app | the app is not installed on `boldermade` (step 4), or the account signed in is not a collaborator (step 6) |
+| Save fails with "Resource not accessible by integration" | the app's Contents permission is not *Read and write* |
+
 **Check it** with [VALIDATION.md](VALIDATION.md) §7: sign in on staging, change
-something, add a photo, and watch it publish. None of that has been run yet —
-it cannot be, without the app.
+something, add a photo, and watch it publish.
+
+The whole sign-in — start, GitHub's return, renewing the session, a tampered
+cookie, signing out — has been run on the Workers runtime against a stand-in
+for GitHub (29 November). What has not been run is the real GitHub on the
+other end; §7 is that test.
 
 ### What happens when she presses Save
 
@@ -451,7 +492,7 @@ the holiday season; a quiet weekday morning.
 **The week before**
 
 - [ ] Stripe account activated in Samantha's name; a live payment and refund done by hand
-- [ ] Real shipping rates entered; "provisional" unticked
+- [x] Real shipping rates entered; "provisional" unticked — all seven Squarespace options, copied in full on 29 November
 - [ ] Policies and sizing page signed off; "Still a draft" unticked on each
 - [ ] Lead time filled in on made-to-order rings
 - [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`, the three `KEYSTATIC_*`)
@@ -471,8 +512,8 @@ Squarespace site keeps answering until the last visitor's DNS has moved.
 - [ ] Cloudflare → SSL/TLS → Edge Certificates shows an **active** certificate covering `boldermade.ca` and `*.boldermade.ca`
 - [ ] From your machine: `npm run deploy`. With the production route still commented out, this creates the `boldermade` Worker with no address
 - [ ] Set its secrets: `npx wrangler secret put <NAME> --env=""` for each row in [Secrets](#secrets)
-- [ ] Stripe, live mode: add the webhook endpoint `https://www.boldermade.ca/api/webhook` (event `checkout.session.completed`) and set its signing secret
-- [ ] Stripe, live mode → Settings → Payment methods: cards, wallets and (if she wants it, as on Squarespace) Klarna **on**; anything that settles days later, such as pre-authorised debit, **off** — the site records a sale when the payment completes at checkout
+- [ ] Stripe, live mode: add the webhook endpoint `https://www.boldermade.ca/api/webhook` (events `checkout.session.completed` and `checkout.session.async_payment_succeeded`) and set its signing secret
+- [ ] Stripe, live mode → Settings → Payment methods: cards, wallets and (if she wants it, as on Squarespace) Klarna **on** — Stripe confirms it at checkout like a card ([Stripe](https://docs.stripe.com/payments/klarna)); anything that settles days later, such as pre-authorised debit, **off**: the site does not hold a one-off piece while such a payment settles, so it could be sold twice. (If one is ever on, the webhook still records the sale when the money arrives.)
 - [ ] Cloudflare → Rules → Redirect Rules: hostname equals `boldermade.ca` → `https://www.boldermade.ca` + the path, 301, preserve query string. It does nothing until the bare domain is proxied
 - [ ] Merge the pull request that uncomments the production `[[routes]]` block. While `DEPLOY_TARGET` is unset this only redeploys staging
 

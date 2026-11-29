@@ -60,7 +60,8 @@ to wait for Stripe to verify anyone.
 
    ```bash
    stripe listen --api-key "$(grep '^STRIPE_SECRET_KEY=' .dev.vars | cut -d= -f2-)" \
-     --events checkout.session.completed --forward-to localhost:8787/api/webhook
+     --events checkout.session.completed,checkout.session.async_payment_succeeded \
+     --forward-to localhost:8787/api/webhook
    ```
 
    The key is passed explicitly because the CLI remembers every account you

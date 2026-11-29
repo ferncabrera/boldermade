@@ -26,6 +26,14 @@ describe('the editor’s sign-in', () => {
     }
   });
 
+  it('says plainly when the session key is too short, instead of failing after GitHub', async () => {
+    const res = await editorApi(get('/api/keystatic/github/login'), env({ ...configured, KEYSTATIC_SECRET: 'x'.repeat(31) }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: expect.stringContaining('at least 32 characters') });
+    const enough = await editorApi(get('/api/keystatic/github/login'), env({ ...configured, KEYSTATIC_SECRET: 'x'.repeat(32) }));
+    expect(enough.status).toBe(307);
+  });
+
   it('sends the visitor to GitHub once it is set up, naming this site as the way back', async () => {
     const res = await editorApi(get('/api/keystatic/github/login'), env(configured));
     expect(res.status).toBe(307);

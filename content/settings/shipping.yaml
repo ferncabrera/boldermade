@@ -5,12 +5,12 @@
 # cents — and may be a pick-up. A customer sees every option that covers their
 # address and picks one.
 #
-# NOT FINAL: Squarespace lists 20 countries under the first "Tracked
-# International" and only three were visible when this was copied (Romania,
-# Ireland, United Kingdom). The other 17 still have to be added below. Until
-# they are, customers there are told to get in touch. Set `provisional: false`
-# once the list is complete.
-provisional: true
+# The full list of the first "Tracked International" was added on 29 November
+# 2026, from a second screenshot: the same 20 countries, in Squarespace's order.
+#
+# New Zealand is in two options, Oceania and Tracked International, exactly as
+# it was on Squarespace, so a customer there is offered both.
+provisional: false
 options:
   - label: Local pick-up
     countries:
@@ -20,7 +20,7 @@ options:
     perOrder: 0
     perItem: 0
     pickup: true
-    note: Pick-up is in Toronto. I'll email you to arrange a time.
+    note: Pick-up is in Toronto, so it suits customers in or near the GTA. I'll email you to arrange a time.
   - label: Oceania (DM or email for discounted shipping)
     countries:
       - AU
@@ -44,6 +44,23 @@ options:
       - RO
       - IE
       - GB
+      - BS
+      - NZ
+      - FR
+      - ES
+      - CH
+      - AL
+      - CO
+      - DE
+      - LC
+      - RU
+      - SG
+      - AR
+      - BR
+      - BE
+      - CN
+      - HR
+      - DK
     regions: []
     perOrder: 3500
     perItem: 0

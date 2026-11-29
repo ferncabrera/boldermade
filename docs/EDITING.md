@@ -175,11 +175,12 @@ Fern switches the last two on at launch:
 | What sold, how much came in, refunds | **Stripe** — the app on your phone. This is the record of your money |
 | What people typed into Google to find me | **Google Search Console** |
 | How many people visited, from where, and which pages | **Cloudflare Web Analytics** |
-| How many looked at a piece, put it in a cart, and bought it | **Google Analytics** → Reports → Monetization (if you choose to have it) |
+| How many looked at a piece, put it in a cart, and bought it | **Google Analytics** → Reports → Monetization |
 
-Google Analytics is the only one that puts cookies in visitors' browsers.
-Whether to use it is your call; Fern can explain the trade-off in two minutes.
-The privacy page updates itself to say whichever you have.
+Google Analytics is the only one that puts cookies in visitors' browsers, and
+not at all for visitors in Europe, the UK and Quebec. The privacy page says so
+by itself. If you'd rather it set no cookies anywhere, tell Fern: it can be
+switched off and the privacy page follows.
 
 ---
 

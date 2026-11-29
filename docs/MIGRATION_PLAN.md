@@ -832,7 +832,7 @@ After Squarespace is cancelled there is no rollback. That is the point of the
 
 | # | Question | Blocks | Why it matters |
 |---|---|---|---|
-| Q13 | Real shipping rates | Launch | **Interim defaults accepted** — working rates now live in Keystatic (Settings → Shipping) and ship with `provisional: true`. Preflight warns; the shipping page shows a banner. Replace before launch |
+| Q13 | Real shipping rates | Launch | **Answered 29 Nov.** Squarespace's seven shipping options copied in full (`content/settings/shipping.yaml`), the United States by quote; `provisional` unticked |
 | Q2 | Was there an earlier site before 2025-07-01? (§2.3) | Phase 0 | Changes the SEO risk model; may add redirects |
 | Q4 | GST/HST registration status | Phase 0 | A Canadian business over the CRA small-supplier threshold must register. **An accountant's question, not an engineering one** — flagged, not decided here |
 | Q6 | Squarespace renewal date | Phase 0 | Sets the outer deadline |
@@ -983,7 +983,7 @@ Recorded because each would have shipped silently:
 | **R2 upload** | All 57 images downloaded successfully (7.4 MB). Upload needs Cloudflare auth (`wrangler login`) and the bucket to exist |
 | KV namespace | `wrangler kv namespace create SOLD` — the only hard preflight failure |
 | Stripe keys | Account must exist first (Phase 0.4) |
-| Real shipping rates | Q13 — defaults accepted for now |
+| Real shipping rates | Q13 — answered: Squarespace's options, copied in full |
 | Alt text | 57/57 provisional. `npm run audit:alt` |
 
 ### 17.4 Deliberate deviations from the plan as written
