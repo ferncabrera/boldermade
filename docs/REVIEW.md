@@ -21,7 +21,7 @@ locally but waits on an account that does not exist yet.
 
 | | Decided | Outcome |
 |---|---|---|
-| **D-A** Photos | A1 — in the repository | Done, and re-examined on the 28th (below). R2, the `/img` route and the upload scripts are deleted. Cloudflare still serves every photo; the repository only stores the originals. Uploads are shrunk and stripped of location data by the publish workflow, and originals are not deployed — **but the upload as it arrived stays in git history**, which matters because the repository is public |
+| **D-A** Photos | A1 — in the repository | Done, and re-examined on the 28th (below). R2, the `/img` route and the upload scripts are deleted. Cloudflare still serves every photo; the repository only stores the originals. Photos saved in the editor stay in the repository as uploaded; each build shrinks its own copy and originals are never deployed. Until 29 November the workflow committed a shrunk copy back, which made the editor refuse the next save of that piece (see the editor section). The repository is private, and must stay so |
 | **D-B** Shipping | B1 — destination chosen in the cart | Done. One rate per session, address restricted to that zone |
 | **D-C** Publishing | C1 — GitHub Actions | Done. Running on every pull request and push to `main`; the first run caught a real fault (a typecheck that only worked after a build) |
 | **D-D** Staging | `staging.boldermade.ca`, separate Worker | Done. Deployed 28 November behind Cloudflare Access |
@@ -40,7 +40,7 @@ locally but waits on an account that does not exist yet.
 | P1-3 | Staging and production share a Worker | **Done.** `[env.staging]`, own KV, no `GITHUB_REPO` |
 | P1-4 | No inspiration upload; no abuse control | **Done.** Browser-side shrink to JPEG, email attachment, nothing stored. Rate limit (tested), honeypot (tested), Turnstile (wired, needs keys) |
 | P1-5 | Stale data; destructive importer | **Done.** `npm run sync` reads the live shop, reports, and applies with `--write`, keeping repo-owned fields. Two new pieces, sale prices and stock brought in on the 27th |
-| P1-6 | Old dependencies, no tests | **Done.** 83 unit and 100 browser tests. Astro 5 → 7, Keystatic 5 → 6, Stripe 18 → 23; `npm audit` reports nothing. The Cloudflare adapter was removed rather than upgraded |
+| P1-6 | Old dependencies, no tests | **Done.** 88 unit and 100 browser tests. Astro 5 → 7, Keystatic 5 → 6, Stripe 18 → 23; `npm audit` reports nothing. The Cloudflare adapter was removed rather than upgraded |
 | P1-7 | No way to measure the outcome | **Wired; both decided on 29 Nov, waiting on the two accounts.** Cloudflare Web Analytics (visits, no cookies) and Google Analytics 4 (the funnel from viewing a piece to buying it) are each one repository variable; the shop reports a piece viewed, cart changes, checkout begun, purchase and forms sent. GA4 sets cookies, outside the EU/EEA, UK, Switzerland and Quebec — DEPLOY.md, "Analytics". Search Console is verified |
 | P1-8 | Copy Samantha has not seen | **Open.** Policies and sizing carry a "Still a draft" tick box she controls; preflight lists them until she unticks it |
 | P1-9 | Nothing has run on real infrastructure | **Still true**, and now the main risk. See below |
@@ -95,8 +95,8 @@ after the workflow has stripped the working copy. None of the 79 photos there
 now carries location data (checked). **The repository was made private on 28 November**, which closes this whether
 photos live in git or not. When Claude adds a photo it is shrunk and stripped
 *before* it is committed. When Samantha adds one in the editor it is committed
-as uploaded and replaced by the workflow a minute later, so that original —
-location data included — stays in history. Keeping the repository private is
+as uploaded and stays that way — the workflow shrinks only its own copy for the
+build — so that original, location data included, is in the repository. Keeping the repository private is
 therefore a requirement, not a nicety.
 
 ### The editor and the adapter — decided 28 November, twice
@@ -140,7 +140,7 @@ Asking Claude remains, as the second route.
 | A GitHub App to own | Three secrets per Worker, and an app that must stay installed. If either goes, the editor stops and the shop does not notice |
 | Samantha needs a GitHub account | She needed one for the Claude route too |
 | Save publishes | No preview and no "are you sure". The content check is the safety net: a bad save fails the run, deploys nothing, and emails her something unreadable. The forms now refuse the two commonest slips (dollars typed as cents, a stock that is not a number) before Save |
-| The "create a new branch" prompt | The editor offers it when the piece she has open was changed underneath her — by the photo-shrinking commit or a sale. Accepting strands her edits on a branch that is never published. Documented for her and for Fern; not prevented |
+| The "create a new branch" prompt | **Seen on 29 November**, caused by the workflow committing a shrunk copy of a photo a minute after it was saved. That commit is gone. A sale of the piece she has open, or a commit by Claude or Fern to it, can still cause it; accepting strands her edits on a branch that never publishes. Documented for her and for Fern; not prevented |
 | Her GitHub token is readable by scripts on the shop's own pages | The editor keeps its access token in a cookie on `www.boldermade.ca` that JavaScript can read (it has to: the editor calls GitHub from the browser). A script-injection flaw anywhere on the shop could therefore take a token that can write to this repository, valid for up to eight hours. The shop renders no visitor-supplied text into a page, which is why this is acceptable; if that ever changes, move the editor to its own hostname, where the cookie would be out of the shop's reach |
 | The sign-in does not check GitHub's `state` value on a plain sign-in | Keystatic's handler, not ours. The worst case is someone being signed in as a *different* GitHub account than they expected, which then has no access to the repository |
 | A public GitHub App | Required for a second person to sign in (see DEPLOY.md). It grants nothing to anyone without write access here |
@@ -261,6 +261,8 @@ Each was reproduced first, then verified after the change.
 | F15 | Empty "Care" disclosure on every product; doubled section spacing; orphaned grid rows; one-column commissions page | Screenshots | Fixed in the styling pass (§8) |
 | F16 | `verify-redirects` defaulted to the wrong port and passed two-hop chains | Script | Port corrected; a chain now fails |
 | F17 | **CMS saves never appeared in dev.** The catalogue was cached for the life of the process, so an edit in Keystatic changed the file but not the page until the server restarted | Edited a price; page unchanged | Cache disabled in dev; verified an edit shows on the next request |
+| F18 | **A new piece with no description could not be published.** Its page had an empty search description, which only a browser test checked, so the publish failed with a message about meta tags — found by Fern's first test piece, 29 Nov | Editor test on staging | Every page falls back to a description of its own (a piece: from its name); unit-tested. The browser test still holds every page to it |
+| F19 | **The editor refused a second save of a piece with a new photo** ("create a new branch"), because the workflow committed a shrunk copy of the photo a minute after the first save — 29 Nov | Editor test on staging | The workflow shrinks its own copy for the build and commits nothing; `permissions: contents: read` |
 
 ---
 

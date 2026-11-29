@@ -14,6 +14,7 @@ import { createReader } from '@keystatic/core/reader';
 import Markdoc from '@markdoc/markdoc';
 import keystaticConfig from '../../keystatic.config.ts';
 import { STANDARD_RING_SIZES } from './sizes.ts';
+import { pieceDescription } from './seo.ts';
 
 export const reader = createReader(process.cwd(), keystaticConfig);
 
@@ -164,7 +165,7 @@ export async function getAllProducts(): Promise<Product[]> {
         descriptionHtml,
         care: (entry.care ?? '').trim(),
         seoTitle: entry.seoTitle || cleanTitle(entry.title),
-        seoDescription: entry.seoDescription || firstSentences(descriptionHtml),
+        seoDescription: pieceDescription(entry.seoDescription || firstSentences(descriptionHtml), cleanTitle(entry.title)),
         legacySlugs: [...(entry.legacySlugs ?? [])],
         fromPrice: Math.min(...(available.length ? available : variants).map((v) => v.effectivePrice)),
         soldOut: variants.length > 0 && variants.every((v) => v.soldOut),

@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write # only used to commit shrunken photos back to main
+  contents: read # the workflow never writes to the repository
 
 env:
   TARGET: ${{ vars.DEPLOY_TARGET || 'staging' }}
@@ -47,25 +47,22 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      # Installing also checks the content (the `prepare` script runs
+      # build:catalog), so a wrong price or stock value stops the run here,
+      # with the problem spelled out in this step's log.
+      - name: Install, and check the content
+        run: npm ci
 
       # Phone photos are far larger than the site needs and can record where
-      # they were taken. Shrink them once, in the repository, so nobody has to
-      # remember to. A commit made with the workflow's own token does not start
-      # another run, so this cannot loop.
-      - name: Shrink oversized photos
-        if: env.IS_MAIN == 'true'
-        run: |
-          npm run images:shrink
-          if ! git diff --quiet -- src/assets; then
-            git config user.name "bolder publish"
-            git config user.email "actions@users.noreply.github.com"
-            git add src/assets
-            git commit -m "Shrink uploaded photos"
-            # If main moved in the meantime the push is refused. The build below
-            # still uses the shrunken copies, and the next run tries again.
-            git push || echo "::warning::Could not push the shrunken photos; the next publish will retry."
-          fi
+      # they were taken. Shrink them in this run's copy only, so the build is
+      # fast and never sees the location. Nothing is committed: a commit that
+      # rewrote a photo a minute after Samantha saved it changed her piece
+      # under her, and the editor then refused her next save of that piece and
+      # offered to "create a new branch" (seen 29 November). The published site
+      # never serves an original anyway; every photo is resized again and the
+      # originals are left out of the upload.
+      - name: Shrink oversized photos (this build only)
+        run: npm run images:shrink
 
       - name: Typecheck
         run: npm run typecheck && npm run check

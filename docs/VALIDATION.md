@@ -5,8 +5,8 @@ Each step says what you should see.
 
 **What has been run.** Steps 0–5 were run exactly as written on 28 November
 2026 and passed. Step 6 (a real payment in Stripe's sandbox) was run by Fern the
-same day and passed. **Step 7 (the editor, signed in with GitHub) has not been
-run by anyone**: it needs the GitHub App, which does not exist yet.
+same day and passed. Step 7 (the editor, signed in with GitHub) was run on 29
+November, by Fern and, for her own sign-in, Samantha.
 
 ---
 
@@ -240,37 +240,56 @@ email, and the forms on `/custom-work` and `/about` deliver.
 
 ## 7. The editor, signed in — on staging
 
-**Not run yet.** Everything up to GitHub's sign-in page is covered by the
-browser tests (`tests/e2e/editor.spec.ts`); everything after it needs the
-GitHub App from [DEPLOY.md](DEPLOY.md#how-the-shop-is-edited). Set that up,
-then, on `https://staging.boldermade.ca/keystatic`:
+**Run on 29 November**: steps 1–5 and 8 by Fern, step 6 (signing in) by
+Samantha; 7 not yet. Everything up to
+GitHub's sign-in page is also covered by the browser tests
+(`tests/e2e/editor.spec.ts`). On `https://staging.boldermade.ca/keystatic`:
 
 1. **Log in with GitHub** → GitHub asks you to authorise the app → you land on
-   the editor's dashboard: *Pieces 14 entries*, the pages, the policies.
+   the editor's dashboard: the pieces, the pages, the policies.
    Anything else: the table under "If it does not work" in
    [DEPLOY.md](DEPLOY.md#setting-it-up--once) names the cause of each message.
-2. Open a piece, change its lead time, **Save**.
-   → GitHub shows a commit on `main` by you, "Update content/products/…"; the
-   Publish run starts; about three minutes later staging shows the change.
-3. **Add a photo straight from a phone** (the real thing: 4000 px wide, with
-   location on) to a draft piece, and Save.
-   → The commit holds the photo as uploaded. About a minute later a second
-   commit, "Shrink uploaded photos", replaces it. Note how long the Save took
-   on a phone connection.
+   *29 Nov: worked.*
+2. Change something small and **Save** — a notice in *Site details* is
+   quickest, because it shows on every page.
+   → A commit on `main` by you, "Update content/…"; the Publish run starts;
+   about three minutes later staging shows the change.
+   *29 Nov: a notice added, edited and removed over five saves, all
+   published; removing it left the file as it was, apart from the editor's
+   own quote style. Saves made while a run was waiting showed as cancelled
+   runs — expected, see DEPLOY.md "How publishing works".*
+3. **Add a photo straight from a phone** to a draft piece, and Save.
+   → One commit, holding the photo as uploaded, and nothing after it: the
+   workflow shrinks its own copy and commits nothing.
+   *29 Nov: a 4032×3024, 2.2 MB phone photo saved (no location recorded in
+   it). At the time the workflow also committed a shrunk copy a minute
+   later — which caused step 4.*
 4. **The trap.** Without reloading, change the same piece again and Save.
-   → Either it saves (good), or the editor says *"This entry has been updated
-   since it was opened. Create a new branch to save changes."* Cancel and
-   reload. Write down which happened: it decides how loudly
-   [EDITING.md](EDITING.md) has to warn about it.
+   → It saves.
+   *29 Nov: the editor said "This entry has been updated since it was opened.
+   Create a new branch to save changes", because of that shrink commit. The
+   workflow no longer makes it; re-run this step to confirm.*
 5. Type `285` as a price → refused in the form. Then get one past the form:
    set a *sale* price above the price, Save.
-   → The Publish run fails at "Build", staging does not change, and GitHub
-   emails you. Fix it in the editor and Save: the next run is green.
+   → The Publish run fails at its first step, *Install, and check the
+   content*, whose log names the piece and the problem; staging does not
+   change, and GitHub emails you. Until it is fixed, **every** run fails the
+   same way — fix it, or delete the piece, and the next run is green.
+   *29 Nov: worked as described.*
 6. **As Samantha**, from her own GitHub account, on her phone: steps 1 and 2.
-   This is the check that "Any account" and her Write access are right.
+   This is the check that "Any account" and her access are right.
+   *29 Nov: she signed in with her own account. Her first save is still to
+   come.*
 7. **Log out** (in the menu under your GitHub picture) → back at the
    sign-in button.
-8. Remove the lead-time change and the draft photo.
+8. Delete the test pieces (the bin icon at the top of a piece).
+   → One commit removes the piece's file and its photos.
+   *29 Nov: worked as described.*
+
+Found along the way and fixed: a new piece with **no description** failed the
+publish at the browser tests, because its page had an empty search
+description. Every page now falls back to one built from its name, so a
+piece listed before its text is written publishes.
 
 ---
 

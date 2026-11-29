@@ -75,8 +75,12 @@ from 0, and are listed in the piece's `images:` with the full path and an `alt`.
 The first is the one shown in the shop.
 
 1. Save each photo at the next number.
-2. Run `npm run images:shrink` **before committing**. It shrinks phone photos
-   and removes location data. Do not commit a photo that has not been through it.
+2. Run `npm run images:shrink -- src/assets/products/<slug>` (the new photos'
+   folder) **before committing**. It shrinks phone photos and removes location
+   data. Do not commit a photo that has not been through it — and do not shrink
+   photos already in the repository: the ones Samantha adds in the editor stay
+   as uploaded on purpose, and rewriting one under her makes the editor refuse
+   her next save of that piece.
 3. Write `alt` by looking at the photo: what it shows, to someone who cannot
    see it. Not the piece's name again.
 

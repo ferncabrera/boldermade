@@ -10,7 +10,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, checkout, forms, editor, tests | ✅ 83 unit + 100 browser tests pass, locally and on GitHub |
+| Site, checkout, forms, editor, tests | ✅ 88 unit + 100 browser tests pass, locally and on GitHub |
 | Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
@@ -20,7 +20,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 | Stripe (sandbox), Resend | ✅ working locally: checkout, webhook, sold-out guard and order email verified by Fern |
 | Staging | ✅ `boldermade-staging` deployed to `staging.boldermade.ca` on 28 Nov (first deploy: 3m14s from merge) |
 | Staging secrets, sandbox webhook, checkout test on staging | ❌ next — steps 5–7 below |
-| The editor's sign-in (a GitHub App and three secrets) | ❌ not set up — [How the shop is edited](#how-the-shop-is-edited). Until it is, `/keystatic` shows a sign-in button that goes nowhere |
+| The editor's sign-in (a GitHub App and three secrets) | ✅ working on staging since 29 Nov: sign-in, saves, photos, deleting a piece, a refused save ([VALIDATION.md](VALIDATION.md) §7). Samantha has signed in with her own account |
 | Production | ❌ not deployed; its route is commented out |
 
 Stripe has been exercised for real, locally, and the deploy to Cloudflare has
@@ -34,15 +34,23 @@ steps 5–7 below.
 Every change to the shop is a commit to `main`, and a push to `main` runs the
 workflow:
 
-1. shrink any oversized new photos and commit them back
-2. typecheck, unit tests
-3. check the content (prices, stock, shipping options), then build
-4. browser tests against the built site on the real Workers runtime
-5. preflight
-6. deploy
+1. install, and check the content (prices, stock, shipping options) — a
+   problem in the content stops the run here, spelled out in this step's log
+2. shrink oversized photos in the run's own copy, for the build (nothing is
+   committed)
+3. typecheck, unit tests
+4. build
+5. browser tests against the built site on the real Workers runtime
+6. preflight
+7. deploy
 
 If any step fails, nothing is deployed and the site stays as it was. GitHub
-emails whoever pushed. Pull requests run steps 2–5 and never deploy.
+emails whoever pushed. Pull requests run steps 1–6 and never deploy.
+
+Several pushes in quick succession — Samantha saving three times in a minute —
+do not queue up: one run at a time, and a push that arrives while another
+waits replaces it, so the newest content always publishes and the runs in
+between show as *cancelled*. That is expected.
 
 **Where `main` deploys** is one repository variable, `DEPLOY_TARGET`
 (GitHub → Settings → Secrets and variables → Actions → Variables):
@@ -453,22 +461,23 @@ other end; §7 is that test.
 
 Things to know:
 
-- **A new photo is committed as uploaded**, then shrunk by the workflow in a
-  second commit (`Shrink uploaded photos`) about a minute later. The original,
-  with its location data, stays in this repository's history. The repository
-  is private; keep it that way.
-- **"Create a new branch to save changes" is the one trap.** Other commits land
-  on `main` while she works: that shrink commit, and the stock commit when
-  something sells. If they touched a *different* piece the editor quietly
-  saves on top of them. If they touched the piece she has open — she adds
-  photos, saves, then fixes a typo on the same screen a minute later — the
-  editor says *"This entry has been updated since it was opened. Create a new
-  branch to save changes."* A branch is never published, and the editor stays
-  on it afterwards. EDITING.md tells her to cancel and reload instead. If she
-  does create one: merge it into `main` (the editor's branch menu has **Create
-  pull request**), then have her pick `main` again in that menu and delete the
-  branch. This reading comes from Keystatic's source; how often it bites has
-  not been seen, and VALIDATION.md §7 tries exactly this.
+- **Photos stay in the repository as uploaded.** Every build shrinks its own
+  copy and the site never serves an original, but the original — location
+  data included, if her phone records it — is in this repository. The
+  repository is private; keep it that way.
+- **"Create a new branch to save changes" — the one trap.** If a commit by
+  anyone else touches the piece she has open, her next save of it is refused
+  with *"This entry has been updated since it was opened. Create a new branch
+  to save changes."* (A commit touching a *different* piece is fine; the
+  editor saves on top of it.) A branch is never published, and the editor
+  stays on it afterwards; EDITING.md tells her to cancel and reload instead.
+  **Seen on 29 November**, caused by the workflow committing a shrunk copy of
+  a photo a minute after it was saved — the commonest way it would have
+  happened, so the workflow no longer commits anything. What can still cause
+  it: the piece she has open selling (production only), or Claude or you
+  committing to it while she edits. If she does create a branch: merge it into
+  `main` (the editor's branch menu has **Create pull request**), then have her
+  pick `main` again in that menu, and delete the branch.
 - **The editor rewrites a file in its own style** when it saves: single quotes,
   long lines folded, empty fields dropped. That is harmless — both styles are
   read the same, and `recordSale` edits either without touching the rest.

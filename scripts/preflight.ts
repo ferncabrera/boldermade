@@ -126,7 +126,8 @@ const heavy = onDisk.filter((f) => statSync(f).size > MAX_ORIGINAL_BYTES);
 if (heavy.length) {
   warn.push(
     `${heavy.length} photo(s) are over 4 MB, e.g. ${heavy[0]!.slice(ROOT.length + 1)}.\n` +
-    '      They still work, but every one makes the repository slower to clone. Run: npm run images:shrink'
+    '      Expected for photos saved in the editor, which stay as uploaded (each build shrinks its own copy).\n' +
+    '      A photo added by hand should be shrunk before it is committed: npm run images:shrink -- <its folder>'
   );
 }
 
