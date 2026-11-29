@@ -17,7 +17,7 @@ newer.
 | What it is | Astro's dev server, in Node | The built site on Cloudflare's real runtime |
 | Address | http://localhost:4321 | http://localhost:8787 |
 | Reloads on save | Yes | No — it rebuilds first |
-| Editor (`/keystatic`) | Yes, with no sign-in: saves straight to the files in your checkout | The deployed kind: signs in with GitHub and commits to `main`. Needs the `KEYSTATIC_*` values in `.dev.vars` and a callback address on the GitHub App ([DEPLOY.md](DEPLOY.md#how-the-shop-is-edited)); without them its sign-in button answers "not set up yet" |
+| Editor (`/keystatic`) | Yes, with no sign-in: saves straight to the files in your checkout | The deployed kind: signs in with GitHub and commits to `main`. Needs the `KEYSTATIC_*` values in `.dev.vars` and a redirect URI on the GitHub App ([DEPLOY.md](DEPLOY.md#how-the-shop-is-edited)); without them its sign-in button answers "not set up yet" |
 | `/api/*` | The same Worker code, called from the dev server with an in-memory store | The Worker itself, with local KV and the rate limiter |
 | Redirects, headers, trailing slashes, the 404 page | Not applied | Exactly as in production |
 | Use it for | Content, layout, components, a quick checkout | Anything about URLs or caching, and "does it work once deployed" |

@@ -355,12 +355,14 @@ Apps → New GitHub App).
 |---|---|
 | GitHub App name | anything unused, e.g. `bolder editor` |
 | Homepage URL | `https://www.boldermade.ca/keystatic` |
-| Callback URL | `https://staging.boldermade.ca/api/keystatic/github/oauth/callback` — **first**: installing the app sends you to the first one |
-| Add Callback URL | `https://www.boldermade.ca/api/keystatic/github/oauth/callback` |
+| Redirect URI (older guides, Keystatic's included, call it *Callback URL*) | `https://staging.boldermade.ca/api/keystatic/github/oauth/callback` — **first**: installing the app sends you to the first one |
+| A second redirect URI | `https://www.boldermade.ca/api/keystatic/github/oauth/callback`. If the form offers no way to add a second, add it later on the app's settings page; it is not needed until cutover |
+| Allow wildcard matching | **off** |
 | Expire user authorization tokens | **on** (the default). Sign-in fails with "Authorization failed" if it is off |
 | Request user authorization (OAuth) during installation | **on** |
 | Enable Device Flow, Setup URL, Redirect on update | off / blank |
-| Webhook → Active | **off** |
+| Webhook → Active | **off** (the Webhook URL and Secret fields then do not matter) |
+| Subscribe to events | nothing |
 | Repository permissions | **Contents: Read and write**, **Pull requests: Read-only**, Metadata: Read-only (set for you). Nothing else |
 | Where can this GitHub App be installed? | **Any account** |
 
@@ -426,7 +428,7 @@ pushes blocks her Save too.
 |---|---|
 | `{"error":"The editor’s sign-in is not set up yet."}` | one of the three secrets is missing, or misnamed (step 3) |
 | `…KEYSTATIC_SECRET must be at least 32 characters` | step 3, last line |
-| GitHub: "The redirect_uri is not associated with this application" | a callback URL is mistyped (step 1) |
+| GitHub: "The redirect_uri is not associated with this application" | a redirect URI is mistyped or missing (step 1) |
 | "Authorization failed" | *Expire user authorization tokens* is off, or the client secret is wrong |
 | The editor says the repository is not found, or offers to install the app | the app is not installed on `boldermade` (step 4), or the account signed in is not a collaborator (step 6) |
 | Save fails with "Resource not accessible by integration" | the app's Contents permission is not *Read and write* |
