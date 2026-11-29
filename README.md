@@ -9,8 +9,9 @@ It replaces a Squarespace Commerce site.
 
 **Deployed to staging; not yet live.** `staging.boldermade.ca` (behind
 Cloudflare Access) is built and deployed from `main` on every push. The public
-shop is still on Squarespace. What is left is a checkout test on staging,
-Samantha's sign-off on her policies and shipping rates, and cutover.
+shop is still on Squarespace. What is left is a checkout test on staging, the
+editor's GitHub sign-in, Samantha's sign-off on her policies, the two analytics
+accounts, and cutover.
 
 | | |
 |---|---|
@@ -33,7 +34,7 @@ npm run dev        # http://localhost:4321   the editor is at /keystatic, no sig
 No accounts or keys are needed. Photos are in the repository.
 
 ```bash
-npm test           # 82 unit tests: pricing, shipping options, stock edits, content rules
+npm test           # 83 unit tests: pricing, shipping options, stock edits, content rules
 npm run test:e2e   # builds, then 100 browser tests against the real Worker
 ```
 
@@ -84,9 +85,11 @@ that is decided by who has write access here
    ([DEPLOY.md](docs/DEPLOY.md#how-the-shop-is-edited)) — then one real try by
    Samantha, including a photo from her phone
    ([VALIDATION.md](docs/VALIDATION.md) §7, [EDITING.md](docs/EDITING.md)).
-3. **Samantha's numbers and words** — real shipping rates, lead time on
-   made-to-order rings, sign-off on the three policies and the sizing page.
-4. **Analytics** — a Cloudflare Web Analytics token, and a decision on Google
-   Analytics ([DEPLOY.md](docs/DEPLOY.md#analytics)). The events are wired;
-   nothing is counted until a variable is set.
+3. **Samantha's words** — sign-off on the three policies and the sizing page,
+   which she can do herself in the editor. Her shipping options are copied in
+   full from Squarespace and the made-to-order lead times are set.
+4. **Analytics** — decided: Cloudflare Web Analytics and Google Analytics 4.
+   Create the two accounts and set two repository variables
+   ([DEPLOY.md](docs/DEPLOY.md#analytics)). The events are wired; nothing is
+   counted until a variable is set.
 5. **Cutover**, outside the holiday rush — [DEPLOY.md](docs/DEPLOY.md).

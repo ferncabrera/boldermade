@@ -321,6 +321,7 @@ export default config({
       path: 'content/policies/shipping',
       format: { contentField: 'body' },
       schema: {
+        draft: draftFlag,
         lede: fields.text({ label: 'Opening line', multiline: true }),
         ...seo,
         body: fields.markdoc({ label: 'Text', description: 'The rates table is added automatically from Shop → Shipping rates.' }),

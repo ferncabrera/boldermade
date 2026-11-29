@@ -198,7 +198,8 @@ cp .env.example .dev.vars
 # put your sk_test_… key in STRIPE_SECRET_KEY
 
 stripe listen --api-key "$(grep '^STRIPE_SECRET_KEY=' .dev.vars | cut -d= -f2-)" \
-  --events checkout.session.completed --forward-to localhost:8787/api/webhook
+  --events checkout.session.completed,checkout.session.async_payment_succeeded \
+  --forward-to localhost:8787/api/webhook
 # copy the whsec_… it prints into STRIPE_WEBHOOK_SECRET in .dev.vars
 
 npm run dev:worker
@@ -246,9 +247,8 @@ then, on `https://staging.boldermade.ca/keystatic`:
 
 1. **Log in with GitHub** → GitHub asks you to authorise the app → you land on
    the editor's dashboard: *Pieces 14 entries*, the pages, the policies.
-   If you land on "Authorization failed", *Expire user authorization tokens* is
-   off in the app. If you land on a "repository not found" screen, the app is
-   not installed on this repository.
+   Anything else: the table under "If it does not work" in
+   [DEPLOY.md](DEPLOY.md#setting-it-up--once) names the cause of each message.
 2. Open a piece, change its lead time, **Save**.
    → GitHub shows a commit on `main` by you, "Update content/products/…"; the
    Publish run starts; about three minutes later staging shows the change.
