@@ -111,10 +111,12 @@ const searchConsole = live ? import.meta.env.PUBLIC_GSC_VERIFICATION : undefined
     </main>
     <Footer />
     <CartDrawer />
+    {/* As Cloudflare's own snippet has it (its dashboard, 29 November): a module
+        script, which runs once the page has been read, like `defer`. */}
     {analyticsToken && (
       <script
         is:inline
-        defer
+        type="module"
         src="https://static.cloudflareinsights.com/beacon.min.js"
         data-cf-beacon={JSON.stringify({ token: analyticsToken })}
       />

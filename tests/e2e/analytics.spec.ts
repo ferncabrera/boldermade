@@ -127,6 +127,15 @@ test.describe('which analytics a build carries', () => {
       expect(consent).toBeLessThan(google);
       expect(home).toContain('"CA-QC"');
     }
+    if (cloudflare) {
+      // As Cloudflare's own snippet has it, and carrying a token, not a snippet.
+      const tag = /<script\b[^>]*static\.cloudflareinsights\.com[^>]*>/.exec(home)![0];
+      expect(tag).toMatch(/\btype="module"/);
+      const beacon = /data-cf-beacon=(?:"([^"]*)"|'([^']*)')/.exec(tag)!;
+      expect(JSON.parse((beacon[1] ?? beacon[2])!.replaceAll('&quot;', '"'))).toEqual({
+        token: expect.stringMatching(/^[0-9a-f]{32}$/),
+      });
+    }
 
     // The privacy page describes exactly what the pages load.
     const privacy = await (await request.get('/policies/privacy')).text();
