@@ -9,8 +9,7 @@ It replaces a Squarespace Commerce site.
 
 **Deployed to staging; not yet live.** `staging.boldermade.ca` (behind
 Cloudflare Access) is built and deployed from `main` on every push. The public
-shop is still on Squarespace. What is left is Samantha's sign-off on her
-policies (in the editor, which she can now use), a live payment, and cutover.
+shop is still on Squarespace. What is left is a live payment, and cutover.
 
 | | |
 |---|---|
@@ -79,10 +78,9 @@ that is decided by who has write access here
 ## What is left before launch
 
 Done on 28–29 November: staging with a sandbox checkout test, the editor
-(Samantha signs in with her own account), her shipping options, analytics.
+(Samantha signs in with her own account), her shipping options, analytics,
+her policies and sizing page, and a Search Console baseline.
 
-1. **Samantha's words** — sign-off on the three policies and the sizing page,
-   which she does herself in the editor ([EDITING.md](docs/EDITING.md)).
-2. **A live payment and refund** by hand, and a Search Console baseline export.
-3. **Cutover**, on a quiet weekday morning — the checklist in
+1. **A live payment and refund** by hand.
+2. **Cutover**, on a quiet weekday morning — the checklist in
    [DEPLOY.md](docs/DEPLOY.md#cutover-checklist).

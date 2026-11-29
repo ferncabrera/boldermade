@@ -568,12 +568,12 @@ the holiday season; a quiet weekday morning.
 - [x] Stripe account activated in Samantha's name (28 Nov)
 - [ ] A live payment and refund done by hand
 - [x] Real shipping rates entered; "provisional" unticked — copied from Squarespace, then settled on 29 November: five options, every parcel tracked (no untracked delivery; Norway in Tracked International with the rest; Oceania a flat $40)
-- [ ] Policies and sizing page signed off; "Still a draft" unticked on each — shipping done 29 Nov; returns, privacy and sizing still to read
+- [x] Policies and sizing page signed off; "Still a draft" unticked on each (29 Nov). Decided then: no ring is resized; ready-made pieces can be returned within 14 days, return shipping paid by the buyer; the sizing page sends people to a ring sizer, not string
 - [x] Lead time filled in on made-to-order rings (29 Nov: bolder bird and drippy honey; *toad ring*, a draft, needs one before it is published)
 - [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`, the three `KEYSTATIC_*`)
 - [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
 - [x] Search Console property verified by DNS (28 Nov), and linked to Google Analytics (29 Nov)
-- [ ] Current rankings exported as a baseline (Search Console → Performance → Export)
+- [x] Current rankings exported as a baseline (Search Console → Performance → Export), 29 Nov. It holds one day, 27 Nov, when the property was added: Search Console keeps nothing from before. 5 impressions, 0 clicks, 6 pages — every one resolves on the new site (200, or one 301 to a 200)
 - [x] Analytics decided and both variables set (29 Nov, [Analytics](#analytics))
 - [ ] Samantha has signed in to the editor on staging (done 29 Nov) and made a change herself — including one with a photo from her phone — and watched it appear
 - [ ] She has also made one change by asking Claude, so she knows the second route
@@ -587,6 +587,7 @@ Squarespace site keeps answering until the last visitor's DNS has moved.
 
 *Preparation — changes nothing a customer can see. Can be done days ahead.*
 
+- [ ] Search Console → Performance → **Last 3 months** → Export again, now that it has some weeks of data; and save a screenshot of Squarespace's Analytics → Traffic → Sources for the past year. Together they are the "before" to compare against
 - [ ] Cloudflare → SSL/TLS → Edge Certificates shows an **active** certificate covering `boldermade.ca` and `*.boldermade.ca`
 - [ ] The live site's build, analytics included, passes the browser tests ([VALIDATION.md](VALIDATION.md) §1). GitHub builds only staging until `DEPLOY_TARGET` changes, so nothing else tests it before the first live publish
 - [ ] From your machine: `npm run deploy`. With the production route still commented out, this creates the `boldermade` Worker with no address
