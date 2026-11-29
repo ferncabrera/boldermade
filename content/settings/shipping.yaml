@@ -1,25 +1,16 @@
-# Shipping options, copied from the Squarespace settings on 28 November 2026.
-#
-# Each option covers some countries (and, where `regions` is filled in, only
-# those provinces), costs `perOrder` plus `perItem` for each item — both in
-# cents — and may be a pick-up. A customer sees every option that covers their
-# address and picks one.
-#
-# The full list of the first "Tracked International" was added on 29 November
-# 2026, from a second screenshot, in Squarespace's order. Squarespace also had
-# New Zealand in it, besides Oceania; it is in Oceania only, as decided the
-# same day.
 provisional: false
 options:
   - label: Local pick-up
     countries:
       - CA
     regions:
-      - "ON"
+      - 'ON'
     perOrder: 0
     perItem: 0
     pickup: true
-    note: Pick-up is in Toronto, so it suits customers in or near the GTA. I'll email you to arrange a time.
+    note: >-
+      Pick-up is in Toronto, so it suits customers in or near the GTA. I'll
+      email you to arrange a time.
   - label: Oceania (DM or email for discounted shipping)
     countries:
       - AU
@@ -29,7 +20,6 @@ options:
     perOrder: 4000
     perItem: 0
     pickup: false
-    note: ""
   - label: Canada-wide, tracked
     countries:
       - CA
@@ -37,7 +27,6 @@ options:
     perOrder: 2000
     perItem: 0
     pickup: false
-    note: ""
   - label: Tracked International
     countries:
       - RO
@@ -59,24 +48,16 @@ options:
       - CN
       - HR
       - DK
+      - 'NO'
     regions: []
     perOrder: 3500
     perItem: 0
     pickup: false
-    note: ""
-  - label: Tracked International
-    countries:
-      - "NO"
-    regions: []
-    perOrder: 3500
-    perItem: 0
-    pickup: false
-    note: ""
   - label: Ontario delivery (untracked)
     countries:
       - CA
     regions:
-      - "ON"
+      - 'ON'
     perOrder: 500
     perItem: 0
     pickup: false
@@ -85,7 +66,7 @@ options:
     countries:
       - CA
     regions:
-      - "ON"
+      - 'ON'
     perOrder: 1000
     perItem: 500
     pickup: false
