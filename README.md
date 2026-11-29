@@ -10,8 +10,8 @@ It replaces a Squarespace Commerce site.
 **Deployed to staging; not yet live.** `staging.boldermade.ca` (behind
 Cloudflare Access) is built and deployed from `main` on every push. The public
 shop is still on Squarespace. What is left is a checkout test on staging,
-Samantha's own sign-in to the editor and her sign-off on her policies, the two
-analytics accounts, and cutover.
+Samantha's sign-off on her policies (in the editor, which she can now use), the
+two analytics accounts, and cutover.
 
 | | |
 |---|---|
@@ -81,9 +81,9 @@ that is decided by who has write access here
 
 1. **Staging secrets and a sandbox webhook**, then the checkout test on
    staging — [DEPLOY.md](docs/DEPLOY.md), [VALIDATION.md](docs/VALIDATION.md) §6.
-2. **Samantha's first sign-in to the editor.** The editor works on staging
-   (sign-in, saves, photos — [VALIDATION.md](docs/VALIDATION.md) §7); she needs
-   a GitHub account added as a collaborator ([EDITING.md](docs/EDITING.md)).
+2. **Samantha's first save in the editor.** The editor works on staging
+   (sign-in, saves, photos, deleting — [VALIDATION.md](docs/VALIDATION.md) §7),
+   and she has signed in with her own account ([EDITING.md](docs/EDITING.md)).
 3. **Samantha's words** — sign-off on the three policies and the sizing page,
    which she can do herself in the editor. Her shipping options are copied in
    full from Squarespace and the made-to-order lead times are set.

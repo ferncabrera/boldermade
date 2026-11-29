@@ -5,8 +5,8 @@ Each step says what you should see.
 
 **What has been run.** Steps 0–5 were run exactly as written on 28 November
 2026 and passed. Step 6 (a real payment in Stripe's sandbox) was run by Fern the
-same day and passed. Step 7 (the editor, signed in with GitHub) was run by Fern
-on 29 November, all but Samantha's own sign-in.
+same day and passed. Step 7 (the editor, signed in with GitHub) was run on 29
+November, by Fern and, for her own sign-in, Samantha.
 
 ---
 
@@ -240,7 +240,8 @@ email, and the forms on `/custom-work` and `/about` deliver.
 
 ## 7. The editor, signed in — on staging
 
-**Run by Fern on 29 November**, steps 1–5; 6 and 7 not yet. Everything up to
+**Run on 29 November**: steps 1–5 and 8 by Fern, step 6 (signing in) by
+Samantha; 7 not yet. Everything up to
 GitHub's sign-in page is also covered by the browser tests
 (`tests/e2e/editor.spec.ts`). On `https://staging.boldermade.ca/keystatic`:
 
@@ -277,9 +278,13 @@ GitHub's sign-in page is also covered by the browser tests
    *29 Nov: worked as described.*
 6. **As Samantha**, from her own GitHub account, on her phone: steps 1 and 2.
    This is the check that "Any account" and her access are right.
+   *29 Nov: she signed in with her own account. Her first save is still to
+   come.*
 7. **Log out** (in the menu under your GitHub picture) → back at the
    sign-in button.
 8. Delete the test pieces (the bin icon at the top of a piece).
+   → One commit removes the piece's file and its photos.
+   *29 Nov: worked as described.*
 
 Found along the way and fixed: a new piece with **no description** failed the
 publish at the browser tests, because its page had an empty search

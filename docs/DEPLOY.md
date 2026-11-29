@@ -20,7 +20,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 | Stripe (sandbox), Resend | ✅ working locally: checkout, webhook, sold-out guard and order email verified by Fern |
 | Staging | ✅ `boldermade-staging` deployed to `staging.boldermade.ca` on 28 Nov (first deploy: 3m14s from merge) |
 | Staging secrets, sandbox webhook, checkout test on staging | ❌ next — steps 5–7 below |
-| The editor's sign-in (a GitHub App and three secrets) | ✅ working on staging since 29 Nov: sign-in, saves, photos, a refused save ([VALIDATION.md](VALIDATION.md) §7). Samantha's own sign-in still to try |
+| The editor's sign-in (a GitHub App and three secrets) | ✅ working on staging since 29 Nov: sign-in, saves, photos, deleting a piece, a refused save ([VALIDATION.md](VALIDATION.md) §7). Samantha has signed in with her own account |
 | Production | ❌ not deployed; its route is commented out |
 
 Stripe has been exercised for real, locally, and the deploy to Cloudflare has
