@@ -24,6 +24,14 @@ not_found_handling = "404-page"
 # count against the request allowance.
 run_worker_first = ["/api/*", "/keystatic/*"]
 
+# Logs. Everything the Worker prints is kept and searchable for a few days in
+# the Cloudflare dashboard (Workers & Pages → boldermade → Logs): each failed
+# checkout, rejected webhook, stock commit or email that did not go out, with
+# its reason. Without this they were printed and lost. Staging inherits it.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 # Runtime sold-out guard for finite-stock variants (see MIGRATION_PLAN §7.4).
 # Best-effort only: KV is eventually consistent.
 [[kv_namespaces]]
