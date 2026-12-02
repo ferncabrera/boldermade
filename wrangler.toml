@@ -71,9 +71,9 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 # deploy with it attaches www.boldermade.ca and replaces the Squarespace
 # record. Do it only from the checklist in docs/DEPLOY.md.
 # ─────────────────────────────────────────────────────────────────────────────
-# [[routes]]
-# pattern = "www.boldermade.ca"
-# custom_domain = true
+[[routes]]
+pattern = "www.boldermade.ca"
+custom_domain = true
 #
 # Only `www` is attached. The bare domain is sent to it by a Cloudflare
 # Redirect Rule (docs/DEPLOY.md), so the shop is never served at two addresses.
