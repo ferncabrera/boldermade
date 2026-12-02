@@ -2,24 +2,29 @@ name: Publish
 
 # What happens when anything changes.
 #
-#   Every change to the shop is a commit to `main`. This workflow checks it,
-#   builds the site and deploys it — about three minutes from push to live. If
-#   any step fails, nothing is deployed and the site stays exactly as it was.
+#   The branch decides the site:
 #
-#   Pull requests and other branches are checked but never deployed.
+#     main      the live shop, www.boldermade.ca
+#     staging   staging.boldermade.ca, a copy for trying things out
 #
-# Where `main` deploys is one repository variable (Settings → Secrets and
-# variables → Actions → Variables):
+#   Every change to either is a commit to its branch. This workflow checks it,
+#   builds that site and deploys it — about three minutes from push to live.
+#   If any step fails, nothing is deployed and the site stays exactly as it was.
 #
-#   DEPLOY_TARGET = staging      (the default while unset) staging.boldermade.ca
-#   DEPLOY_TARGET = production   the live shop — set at cutover, docs/DEPLOY.md
+#   Pull requests and other branches are checked but never deployed. A pull
+#   request is built the way the branch it targets will be, so one into `main`
+#   is tested as the live shop, analytics included.
+#
+#   `staging` is a scratch copy: test pieces, practice saves, half-finished
+#   work. A change reaches `main` from its own branch, never from `staging`
+#   (docs/DEPLOY.md, "Staging").
 #
 # Secrets it needs to deploy: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 # Without them every check still runs and the deploy step is skipped.
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   pull_request:
   workflow_dispatch:
 
@@ -32,14 +37,24 @@ permissions:
   contents: read # the workflow never writes to the repository
 
 env:
-  TARGET: ${{ vars.DEPLOY_TARGET || 'staging' }}
-  IS_MAIN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+  # Which site this run builds: the pull request's target branch, or the branch
+  # itself. Anything that is not `main` is built as staging.
+  TARGET: ${{ (github.base_ref || github.ref_name) == 'main' && 'production' || 'staging' }}
+  # Only a push to one of the two branches (or a manual run on one) deploys.
+  DEPLOYS: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') }}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # What is on `staging` was put there to be tried, not published.
+      - name: staging is never merged into main
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'staging'
+        run: |
+          echo "::error::The staging branch is never merged into main. Open the pull request from the branch that holds the change (docs/DEPLOY.md, Staging)."
+          exit 1
+
       - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v5
@@ -108,7 +123,7 @@ jobs:
       # true/false first. The value itself is never printed.
       - name: Can this run deploy?
         id: can
-        run: echo "deploy=${{ env.IS_MAIN == 'true' && secrets.CLOUDFLARE_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+        run: echo "deploy=${{ env.DEPLOYS == 'true' && secrets.CLOUDFLARE_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
 
       # Content checks always run. The deploy-only checks (Cloudflare ids and
       # the like) run when something is actually about to be deployed.
@@ -125,5 +140,5 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy skipped
-        if: env.IS_MAIN == 'true' && steps.can.outputs.deploy != 'true'
+        if: env.DEPLOYS == 'true' && steps.can.outputs.deploy != 'true'
         run: echo "::notice::Checks passed. Not deployed — CLOUDFLARE_API_TOKEN is not set (docs/ACCOUNTS.md)."

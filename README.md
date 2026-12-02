@@ -5,11 +5,12 @@ by Samantha, Toronto — rebuilt as a static Astro site on Cloudflare's free tie
 with Stripe Checkout and an editor Samantha can use without touching code.
 It replaces a Squarespace Commerce site.
 
-## Status — 28 November 2026
+## Status — 2 December 2026
 
-**Deployed to staging; not yet live.** `staging.boldermade.ca` (behind
-Cloudflare Access) is built and deployed from `main` on every push. The public
-shop is still on Squarespace. What is left is a live payment, and cutover.
+**Live.** `www.boldermade.ca` has been this site since 2 December 2026, built
+and deployed from `main` on every push. `staging.boldermade.ca` (behind
+Cloudflare Access) is a private copy for trying a change first, built the same
+way from the `staging` branch. The Squarespace site is retired.
 
 | | |
 |---|---|
@@ -75,12 +76,14 @@ that is decided by who has write access here
 | `.github/workflows/publish.yml` | Check, build and deploy on every push to `main` |
 | `html/`, `css/`, `data/` | Squarespace captures and the product export, kept for reference |
 
-## What is left before launch
+## What is left
 
-Done on 28–29 November: staging with a sandbox checkout test, the editor
-(Samantha signs in with her own account), her shipping options, analytics,
-her policies and sizing page, and a Search Console baseline.
+The shop went live on 2 December 2026. Still open, from the
+[cutover checklist](docs/DEPLOY.md#cutover-checklist):
 
-1. **A live payment and refund** by hand.
-2. **Cutover**, on a quiet weekday morning — the checklist in
-   [DEPLOY.md](docs/DEPLOY.md#cutover-checklist).
+1. **A real-card purchase and refund**: the first real test of the order
+   email and of a piece marking itself Sold.
+2. **Two weeks of watching Search Console** for pages Google can no longer
+   find.
+3. **Spam protection on the forms** (Cloudflare Turnstile). Until then they
+   have a rate limit and a honeypot.

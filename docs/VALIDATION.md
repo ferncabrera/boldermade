@@ -31,22 +31,21 @@ npm run test:all
 | You should see | Meaning |
 |---|---|
 | `tsc` prints nothing | Types are sound |
-| `Tests  90 passed` | Pricing, shipping options, stock edits and the content rules behave |
+| `Tests  96 passed` | Pricing, shipping options, stock edits and the content rules behave |
 | `removed … unused original photos` in the build output | Only resized photos are deployed |
-| `100 passed`, `1 skipped` | Cart, forms, webhook, every page and every old address work on the real Workers runtime. The skipped one needs Google Analytics in the build (below) |
+| `104 passed`, `1 skipped` | Cart, forms, webhook, every page and every old address work on the real Workers runtime. The skipped one needs Google Analytics in the build (below) |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
 
-**The live site's build, analytics included.** Until cutover, GitHub builds
-only staging, which carries no analytics, so this is the one way to test what
-production will serve:
+**The live shop's build, analytics included.** GitHub builds and tests
+exactly this for every pull request into `main`. To run it yourself:
 
 ```bash
 NOINDEX=0 PUBLIC_GA_MEASUREMENT_ID=G-CDE6B2Z2N4 PUBLIC_CF_ANALYTICS_TOKEN=<the token> npm run test:e2e
 ```
 
-`101 passed` (29 November). Run it again before cutover if anything about
-analytics, the layout or the tests has changed.
+`105 passed`. (`NOINDEX=1 npm run test:e2e` is staging's build: `104 passed`,
+`1 skipped`.)
 
 If this passes, the rest of this page is you seeing it with your own eyes.
 
@@ -252,7 +251,9 @@ email, and the forms on `/custom-work` and `/about` deliver.
 ## 7. The editor, signed in — on staging
 
 **Run on 29 November**: steps 1–5 and 8 by Fern, step 6 (signing in) by
-Samantha; 7 not yet. Everything up to
+Samantha; 7 not yet. On that day staging's editor still saved to `main`.
+Since 2 December it saves to the `staging` branch, so the commits below land
+there now, and step 9 is new. Everything up to
 GitHub's sign-in page is also covered by the browser tests
 (`tests/e2e/editor.spec.ts`). On `https://staging.boldermade.ca/keystatic`:
 
@@ -296,6 +297,14 @@ GitHub's sign-in page is also covered by the browser tests
 8. Delete the test pieces (the bin icon at the top of a piece).
    → One commit removes the piece's file and its photos.
    *29 Nov: worked as described.*
+9. **Each editor stays on its own branch.** On staging the corner says
+   **bolder — staging** and the branch menu beside it shows `staging`; a Save
+   is a commit on `staging`, and `main` is untouched. Choose `main` in that
+   menu → the page reloads on `staging`. On `www.boldermade.ca/keystatic` the
+   same the other way round: no label, branch `main`, and choosing `staging`
+   comes straight back.
+   *Not yet run signed in. The browser tests cover it up to the sign-in page,
+   on both builds.*
 
 Found along the way and fixed: a new piece with **no description** failed the
 publish at the browser tests, because its page had an empty search

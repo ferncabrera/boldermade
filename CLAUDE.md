@@ -19,14 +19,6 @@ latest `main` every time**: the content may have changed since you last looked.
 Everything customers read is a file under `content/`. Edit those files; do not
 put shop copy in templates.
 
-**Before launch** — while the production `[[routes]]` block in `wrangler.toml`
-is still commented out — Squarespace is the live shop, and the cutover sync
-copies each existing piece's title, price, sale, stock, description, photos
-and collections from it over this repository's. If Samantha asks to change one
-of those before launch, tell her to make the change on Squarespace, where her
-customers still buy. Policies, pages, notices, shipping, lead time, materials,
-stone, care, alt text and SEO fields are safe to change here at any time.
-
 | To change | Edit |
 |---|---|
 | A piece (name, price, stock, photos, description) | `content/products/<slug>.mdoc` |
@@ -108,11 +100,24 @@ reports a problem, fix the content — do not loosen the rule in
 
 ## Publishing
 
-`main` is the live site: every commit there is checked, built and deployed by
-`.github/workflows/publish.yml` in about three minutes. Work on a branch, open a
-pull request to `main`, wait for its check to pass, then merge when the person
-you are working with says to publish. Tell Samantha it takes a few minutes to
-appear.
+`main` is the live shop, www.boldermade.ca: every commit there is checked, built
+and deployed by `.github/workflows/publish.yml` in about three minutes. Work on
+a branch cut from the latest `main`, open a pull request to `main`, wait for its
+check to pass, then merge when the person you are working with says to publish.
+Tell Samantha it takes a few minutes to appear.
+
+`staging` is a second branch, published the same way to staging.boldermade.ca:
+a private copy of the shop for trying a change before it is live. With
+Samantha, call it the practice copy. It has its own editor, which saves to
+`staging` and cannot reach the shop.
+
+- What is on `staging` may be a test: a made-up piece, a trial price. The
+  shop's content is `main`. Never read the state of the shop from `staging`.
+- To put your branch on staging for someone to look at, ask first (it replaces
+  what is there), then `git push --force origin HEAD:refs/heads/staging`. If
+  you cannot push there, open a pull request from your branch into `staging`.
+- A change reaches the shop from your branch, by its own pull request to
+  `main`. `docs/DEPLOY.md`, "Staging", has the rest.
 
 ## Code
 
@@ -124,17 +129,22 @@ appear.
   analytics or advertising script any other way. The privacy page describes
   what `src/lib/analytics-config.ts` switches on.
 - The editor at `/keystatic` is built from `keystatic.config.ts`. In
-  `npm run dev` it saves to the files in the checkout. On the deployed site it
-  signs in with GitHub and each Save is a commit to `main`; the Worker's only
-  part is the sign-in (`worker/editor.ts`). A field added to
-  `keystatic.config.ts` appears in both.
+  `npm run dev` it saves to the files in the checkout. On a deployed site it
+  signs in with GitHub and each Save is a commit to that site's own branch,
+  `main` on the shop and `staging` on staging (`src/lib/editor-branch.ts`); the
+  Worker's only part is the sign-in (`worker/editor.ts`). A field added to
+  `keystatic.config.ts` appears wherever that code is deployed, so it can be
+  tried on staging first.
 - `docs/DEVELOPMENT.md` has the rest.
 
 ## Never
 
 - Commit a secret, a `.dev.vars` file, or anything about a customer or an order.
-- Uncomment the production route in `wrangler.toml` or change `DEPLOY_TARGET`;
-  that is the cutover, and it is Fern's to do from `docs/DEPLOY.md`.
+- Merge `staging` into `main`, or open a pull request from it. `staging` holds
+  test pieces and practice saves.
+- Change which branch publishes to which site, or which branch an editor saves
+  to (`publish.yml`, the routes in `wrangler.toml`, `src/lib/editor-branch.ts`),
+  without Fern.
 - Give the staging Worker a `GITHUB_TOKEN`.
 - Tell Samantha to create a branch in the editor. Her saves go to `main`; a
   branch is never published.
