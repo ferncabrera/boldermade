@@ -32,9 +32,13 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /cart\.spec\.ts/ },
   ],
+  // --infer-origin-from-routes=false: with the production route in
+  // wrangler.toml, `wrangler dev` otherwise tells the Worker every request came
+  // to www.boldermade.ca, and links it builds (the editor's sign-in) point
+  // there instead of back at this test server.
   webServer: {
     command:
-      `rm -rf .wrangler/e2e && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e --env-file tests/e2e/e2e.env`,
+      `rm -rf .wrangler/e2e && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e --env-file tests/e2e/e2e.env --infer-origin-from-routes=false`,
     url: `http://localhost:${PORT}/robots.txt`,
     reuseExistingServer: false,
     timeout: 90_000,
