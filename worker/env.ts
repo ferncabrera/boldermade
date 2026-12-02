@@ -39,4 +39,6 @@ export interface Env {
   GITHUB_TOKEN?: string;
   GITHUB_REPO?: string;
   GITHUB_BRANCH?: string;
+  /** Set only by `npm run dev`, where the editor has no sign-in to check (src/integrations/dev-api.ts). */
+  DEV_NO_SIGN_IN?: string;
 }

@@ -137,3 +137,19 @@ test.describe('signing in to the editor', () => {
     expect((await request.get('/api/keystatic/%E0%A4%A')).status()).toBe(404);
   });
 });
+
+test.describe('the shop’s numbers, on the editor’s Overview page', () => {
+  test('are not given to someone who has not signed in to the editor', async ({ request }) => {
+    const res = await request.get('/api/admin/overview');
+    expect(res.status()).toBe(401);
+    expect(res.headers()['cache-control']).toBe('no-store');
+    const body = await res.text();
+    expect(JSON.parse(body)).toEqual({ error: 'Sign in to the editor first.' });
+    // Not a total, a piece or an order in sight.
+    expect(body).not.toMatch(/shelf|sales|recent/);
+  });
+
+  test('can only be read', async ({ request }) => {
+    expect((await request.post('/api/admin/overview', { data: {} })).status()).toBe(405);
+  });
+});

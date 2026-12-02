@@ -112,6 +112,9 @@ function devEnv(root: string): Env {
     // After the spread, so nothing in .dev.vars can point a dev machine at the
     // real repository: a test purchase here must never commit a stock change.
     GITHUB_REPO: undefined,
+    // The editor here works on local files with no sign-in, so there is no
+    // one for the overview's numbers to check. Never set on a deployed Worker.
+    DEV_NO_SIGN_IN: '1',
     ASSETS: { fetch: async () => new Response('Not found', { status: 404 }) },
     SOLD: store,
     CONTACT_LIMITER: { limit: async () => ({ success: true }) },

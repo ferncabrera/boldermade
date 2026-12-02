@@ -1,5 +1,7 @@
-import { config, fields, collection, singleton } from '@keystatic/core';
+import { config, fields, collection, singleton, type BasicFormField } from '@keystatic/core';
 import { MIN_PRICE_CENTS } from './src/lib/validate.ts';
+import { REPOSITORY } from './src/lib/repository.ts';
+import { OverviewPanel } from './src/components/Overview.ts';
 
 /* ---------------------------------------------------------------------------
    Shared field builders
@@ -99,6 +101,19 @@ const variant = fields.object(
   { label: 'Price & stock' }
 );
 
+/* The "Overview" page: the shop's numbers and links, not content. A field is
+   the one place Keystatic lets a site put its own interface, so this is a
+   field that shows a panel, holds no value and writes nothing to its file. */
+const overviewPanel: BasicFormField<null> = {
+  kind: 'form',
+  Input: OverviewPanel,
+  defaultValue: () => null,
+  parse: () => null,
+  serialize: () => ({ value: undefined }),
+  validate: () => null,
+  reader: { parse: () => null },
+};
+
 /* ---------------------------------------------------------------------------
    Config
 --------------------------------------------------------------------------- */
@@ -112,11 +127,12 @@ export default config({
   storage:
     process.env.NODE_ENV === 'development'
       ? { kind: 'local' }
-      : { kind: 'github', repo: 'ferncabrera/boldermade' },
+      : { kind: 'github', repo: REPOSITORY },
 
   ui: {
     brand: { name: 'bolder' },
     navigation: {
+      Overview: ['overview'],
       Shop: ['products', 'collections', 'shipping'],
       Pages: ['home', 'shop', 'about', 'customs', 'contact', 'sizing'],
       Policies: ['shippingPolicy', 'returnsPolicy', 'privacyPolicy'],
@@ -220,6 +236,12 @@ export default config({
   },
 
   singletons: {
+    overview: singleton({
+      label: 'Numbers & links',
+      path: 'content/settings/overview',
+      schema: { panel: overviewPanel },
+    }),
+
     site: singleton({
       label: 'Site details',
       path: 'content/site',

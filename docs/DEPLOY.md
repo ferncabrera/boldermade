@@ -450,6 +450,30 @@ is not a number) before Save.
   Staging has the same editor on its own branch, for trying things
   ([Staging](#staging)).
 
+### The Numbers & links page
+
+The first entry in the editor's menu is not content. It shows the shop's
+numbers and two sets of links: Samantha's, and under "For Fern: running the
+site", every console the site depends on (`src/lib/admin-links.ts`).
+
+- **Where it lives.** Keystatic has no way to add a page of one's own, but a
+  field may show anything. So it is a singleton whose one field shows the panel
+  (`src/components/Overview.ts`) and saves nothing; `content/settings/overview.yaml`
+  exists, empty, only so the editor does not call the page unsaved.
+- **The numbers** come from `GET /api/admin/overview` (`worker/admin.ts`):
+  Stripe's payments for the last 60 days added up (`src/lib/shop-summary.ts`),
+  its balance, its last five completed checkouts by piece, and counts from the
+  built catalogue. Totals and piece names only; nothing about a customer.
+- **Who may see them** is who may edit the shop. The Worker takes the GitHub
+  token the editor keeps in its cookie and asks GitHub whether its owner can
+  write to this repository. No cookie: 401. Cannot write: 403. In `npm run dev`
+  there is no sign-in, and `DEV_NO_SIGN_IN`, set only by the dev server, skips
+  the question.
+- **On staging** the numbers are Stripe's sandbox, and the page says so.
+- Cloudflare's links use its `?to=/:account/…` form, so no account number is in
+  the repository. Visitor and search numbers are not shown yet: they need a
+  Cloudflare API token and a Google service account.
+
 ### Samantha's process
 
 **For the shop: one editor, one branch** (decided 29 November). She edits at
