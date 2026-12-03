@@ -30,7 +30,8 @@ export default defineConfig({
     iconsIntegration(),
     cloudflareOutput(),
     sitemap({
-      filter: (page) => !page.includes('/cart') && !page.includes('/checkout/') && !page.includes('/keystatic'),
+      filter: (page) =>
+        !page.includes('/cart') && !page.includes('/checkout/') && !page.includes('/keystatic') && !page.includes('/shop/preview/'),
       serialize: (item) => ({ ...item, lastmod: item.lastmod ?? new Date().toISOString() }),
     }),
     react(),

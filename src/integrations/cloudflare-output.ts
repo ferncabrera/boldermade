@@ -74,6 +74,7 @@ export function cloudflareOutput(): AstroIntegration {
                 'Allow: /',
                 'Disallow: /api/',
                 'Disallow: /keystatic',
+                'Disallow: /shop/preview/',
                 'Disallow: /cart',
                 '',
                 'Sitemap: https://www.boldermade.ca/sitemap-index.xml',

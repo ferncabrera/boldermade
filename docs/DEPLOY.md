@@ -490,6 +490,34 @@ site", every console the site depends on (`src/lib/admin-links.ts`).
 - Cloudflare's links use its `?to=/:account/…` form, so no account number is in
   the repository.
 
+### Previewing a piece
+
+Each piece in the editor has a **Preview** button (`previewUrl` in
+`keystatic.config.ts`) that opens `/shop/preview/<slug>`: its listing as the
+shop shows it, for drafts too.
+
+- **No second design.** A listing is one component, `src/components/Listing.astro`.
+  The live page (`src/pages/shop/p/[slug].astro`) and the preview
+  (`src/pages/shop/preview/[slug].astro`) both show it, so a change to how a
+  listing looks lands in both. A browser test compares the two, tag for tag,
+  for every published piece.
+- **A static page, like the rest.** It shows the last Save once that Save has
+  been built, not what is typed in the form. Showing unsaved edits would mean
+  rendering the template on a server for each request, or building the listing
+  a second time in the editor; both were set aside (2 December).
+- **Private.** The path is in `run_worker_first`, and the Worker serves it only
+  to someone who may edit the shop (`worker/preview.ts`, the same check as the
+  numbers page). Anyone else gets the same "sign in" 404 for every slug, real
+  or not. It is `noindex`, in no sitemap, disallowed in `robots.txt`, carries
+  no analytics, and its buying controls are `inert`.
+- **It knows whether it is current.** The page carries the commit it was built
+  from (`GITHUB_SHA`). Every 20 seconds it asks `GET /api/admin/build` whether
+  that is still the branch's newest commit; when it is not, it says the save is
+  being built and reloads itself once the new build is being served.
+- A piece saved for the first time has no preview until that Save is built; the
+  Worker answers "being built" and retries by itself.
+- Drafts' photos are now resized by the build, as published pieces' are.
+
 ### Samantha's process
 
 **For the shop: one editor, one branch** (decided 29 November). She edits at

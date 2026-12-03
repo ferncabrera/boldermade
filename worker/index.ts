@@ -10,6 +10,8 @@
  *   POST /api/contact    the custom-request and message forms
  *   /api/keystatic/*     signing the editor in with GitHub
  *   GET /api/admin/overview   the shop's numbers, for whoever may edit it
+ *   GET /api/admin/build      whether a preview shows the latest Save
+ *   /shop/preview/*      a piece's listing, draft or not, for the editor only
  *   /keystatic/*         the editor's page, whatever address under it is asked for
  *
  * Written against the plain Workers API — no framework — so there is nothing
@@ -21,6 +23,7 @@ import { contact } from './contact.ts';
 import { editorApi, editorPage } from './editor.ts';
 import type { Env } from './env.ts';
 import { isCrossSite, json } from './http.ts';
+import { buildStatus, previewPage } from './preview.ts';
 import { webhook } from './webhook.ts';
 
 type Handler = (request: Request, env: Env) => Promise<Response>;
@@ -44,9 +47,17 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname.startsWith('/api/keystatic/')) return editorApi(request, env);
     if (pathname.startsWith('/keystatic/')) return editorPage(request, env);
-    if (pathname === '/api/admin/overview') {
+    const editorOnly =
+      pathname === '/api/admin/overview'
+        ? overview
+        : pathname === '/api/admin/build'
+          ? buildStatus
+          : pathname.startsWith('/shop/preview/')
+            ? previewPage
+            : null;
+    if (editorOnly) {
       try {
-        return await overview(request, env);
+        return await editorOnly(request, env);
       } catch (err) {
         console.error(`${pathname} failed`, err);
         return json({ error: 'Something went wrong. Please try again.' }, 500);

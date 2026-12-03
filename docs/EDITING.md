@@ -69,7 +69,18 @@ box.
 5. **Pricing & stock** → **Add**. Price in cents. **Stock** is `1` for a
    one-off, or `unlimited` if you can make it again.
 6. Write the **Description**. **Save**.
-7. When you're happy: **Status** → *Published* → **Save**.
+7. **See how it will look.** Press the **Preview** button at the top of the
+   piece (the square with an arrow, beside the bin). It opens the piece's page
+   exactly as customers will see it, with a strip across the top saying it is
+   a draft. Only you can open it.
+8. When you're happy: **Status** → *Published* → **Save**.
+
+**About the preview.** It shows your last **Save**, and a save takes about
+three minutes to be built. Leave the preview open in its own tab: after each
+save it says *"Your latest save is being built"*, then updates by itself and
+says *"Up to date with your last save"*. Its Add to cart button is switched
+off. Every piece has a Preview button, not only drafts, so it is also the quick
+way to check a price or photo change on a piece that is already live.
 
 **Photos** can come straight from your phone. They're made smaller for the
 website automatically, and the location your phone records in a photo never

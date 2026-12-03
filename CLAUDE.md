@@ -135,6 +135,10 @@ Samantha, call it the practice copy. It has its own editor, which saves to
   Worker's only part is the sign-in (`worker/editor.ts`). A field added to
   `keystatic.config.ts` appears wherever that code is deployed, so it can be
   tried on staging first.
+- A piece's listing is `src/components/Listing.astro`, shown by both its live
+  page and the editor's preview of it (`/shop/preview/<slug>`, drafts
+  included, editor only). Change how a listing looks there, never in one of
+  the two pages.
 - `docs/DEVELOPMENT.md` has the rest.
 
 ## Never
