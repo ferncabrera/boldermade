@@ -1,0 +1,153 @@
+---
+/**
+ * A piece's listing: everything a customer sees of it, from the breadcrumb to
+ * "More from bolder".
+ *
+ * It is one component because two pages show it: the live page
+ * (/shop/p/<slug>) and the editor's preview of it (/shop/preview/<slug>). A
+ * change to how a listing looks is made here once and both follow, so the
+ * preview cannot drift from the shop.
+ *
+ * `preview` changes one thing: the buying controls are shown but do nothing.
+ * A draft may be half-finished; a piece with no price yet simply has none.
+ */
+import Gallery from './Gallery.astro';
+import AddToCart from './AddToCart.astro';
+import Price from './Price.astro';
+import Badge from './Badge.astro';
+import ProductGrid from './ProductGrid.astro';
+import type { Product } from '../lib/catalog.ts';
+import { getReturnNotes, paragraphs, renderInline } from '../lib/content.ts';
+
+interface Props {
+  product: Product;
+  /** The published pieces, for "More from bolder". */
+  all: Product[];
+  preview?: boolean;
+}
+const { product, all, preview = false } = Astro.props;
+
+const cheapest = product.variants.reduce<Product['variants'][number] | undefined>(
+  (best, v) => (!best || v.effectivePrice < best.effectivePrice ? v : best),
+  undefined
+);
+const priceVaries = new Set(product.variants.map((v) => v.effectivePrice)).size > 1;
+const related = all.filter((p) => p.slug !== product.slug && !p.soldOut).slice(0, 4);
+
+// Which line of the returns policy applies to this piece.
+const returnNotes = await getReturnNotes();
+const returnsNote = product.soldOut
+  ? ''
+  : cheapest?.onSale && returnNotes.sale
+    ? returnNotes.sale
+    : product.madeToOrder
+      ? returnNotes.madeToOrder
+      : returnNotes.oneOff;
+
+const sizeLabel =
+  product.sizing === 'fixed' && product.fixedSize
+    ? `Size ${product.fixedSize}`
+    : product.sizing === 'adjustable' && product.sizeRange
+      ? `Adjustable, ${product.sizeRange}`
+      : null;
+---
+
+<div class="container section">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/shop">Shop</a> <span aria-hidden="true">/</span> <span>{product.displayTitle}</span>
+  </nav>
+
+  <div class="pdp" data-piece={product.slug}>
+    <div class="pdp__media">
+      <Gallery images={product.images} title={product.displayTitle} />
+    </div>
+
+    <div class="pdp__info">
+      <div class="pdp__flags">
+        {product.soldOut && <Badge tone="sold">Sold</Badge>}
+        {!product.soldOut && cheapest?.onSale && <Badge tone="sale">Sale</Badge>}
+        {product.madeToOrder && <Badge tone="made">Made to order</Badge>}
+        {product.oneOfAKind && !product.soldOut && <Badge tone="neutral">One of a kind</Badge>}
+      </div>
+
+      <h1 class="pdp__title">{product.displayTitle}</h1>
+
+      {cheapest && (
+        <Price
+          price={cheapest.price}
+          salePrice={cheapest.onSale ? cheapest.salePrice : undefined}
+          from={priceVaries}
+          size="lg"
+        />
+      )}
+
+      {sizeLabel && <p class="pdp__size">{sizeLabel}</p>}
+
+      {product.descriptionHtml && <div class="prose pdp__desc" set:html={product.descriptionHtml} />}
+
+      {cheapest && (
+        /* In a preview the buying controls look as they will, and do nothing. */
+        <div class="pdp__buy" inert={preview}>
+          <AddToCart product={product} />
+        </div>
+      )}
+
+      <dl class="meta-list pdp__meta">
+        {product.leadTime && <div><dt>Lead time</dt><dd>{product.leadTime}</dd></div>}
+        {product.stone && <div><dt>Stone</dt><dd>{product.stone}</dd></div>}
+        {product.materials.length > 0 && <div><dt>Materials</dt><dd>{product.materials.join(', ')}</dd></div>}
+        <div><dt>Shipping</dt><dd><a href="/policies/shipping">Where I ship, and what it costs</a></dd></div>
+        {returnsNote && <div><dt>Returns</dt><dd set:html={renderInline(returnsNote)} /></div>}
+      </dl>
+
+      {product.care && (
+        <details class="pdp__care">
+          <summary>Care</summary>
+          <div class="prose">{paragraphs(product.care).map((p) => <p>{p}</p>)}</div>
+        </details>
+      )}
+    </div>
+  </div>
+
+  {related.length > 0 && (
+    <section class="related">
+      <h2 class="related__title">More from bolder</h2>
+      <ProductGrid products={related} eagerCount={0} />
+    </section>
+  )}
+</div>
+
+<style>
+  .crumbs { font-size: var(--t-sm); color: var(--c-text-muted); margin-bottom: var(--s-5); }
+  .crumbs a { text-decoration: none; }
+  .crumbs a:hover { text-decoration: underline; }
+  .crumbs span { margin-inline: var(--s-1); }
+
+  .pdp {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: clamp(var(--s-6), 5vw, var(--s-8));
+    align-items: start;
+  }
+
+  .pdp__info { display: grid; gap: var(--s-4); position: sticky; top: 5.5rem; }
+  .pdp__flags { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .pdp__flags:empty { display: none; }
+  .pdp__title { font-size: var(--t-xl); }
+  .pdp__size { margin: 0; color: var(--c-text-muted); font-size: var(--t-sm); }
+  .pdp__desc { margin-block: var(--s-2); }
+
+  .pdp__meta > div:last-child { border-bottom: 1px solid var(--c-border); }
+  .pdp__meta a { text-decoration: underline; }
+
+  .pdp__care summary { cursor: pointer; font-size: var(--t-sm); color: var(--c-text-strong); }
+  .pdp__care[open] summary { margin-bottom: var(--s-3); }
+
+  .related { margin-top: var(--s-section); border-top: 1px solid var(--c-border); padding-top: var(--s-6); }
+  .related__title { margin-bottom: var(--s-5); font-size: var(--t-lg); }
+
+  @media (max-width: 56rem) {
+    .pdp { grid-template-columns: 1fr; gap: var(--s-6); }
+    .pdp__info { position: static; }
+  }
+</style>

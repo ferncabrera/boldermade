@@ -1,0 +1,173 @@
+---
+/**
+ * The editor's preview of a piece: its listing exactly as the shop shows it,
+ * for every piece, drafts included. It is the "Preview" button on a piece in
+ * the editor (previewUrl in keystatic.config.ts).
+ *
+ * It shows the Listing component, the same one the live page shows, so there
+ * is no second design to keep in step.
+ *
+ * What makes it a preview:
+ *   - only someone signed in to the editor is served it (worker/preview.ts);
+ *     a draft's price is nobody else's business;
+ *   - search engines are told to ignore it, it is in no sitemap, and it is
+ *     not counted as a visit;
+ *   - the buying controls do nothing;
+ *   - a strip across the top says what it is, and whether it has caught up
+ *     with the last Save. A Save takes about three minutes to be built; the
+ *     page watches for that and reloads itself.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Listing from '../../../components/Listing.astro';
+import { getAllProducts, type Product } from '../../../lib/catalog.ts';
+import { editorBranch } from '../../../lib/editor-branch.ts';
+import { REPOSITORY } from '../../../lib/repository.ts';
+
+export async function getStaticPaths() {
+  const products = await getAllProducts();
+  const published = products.filter((p) => p.status === 'published');
+  return products.map((product) => ({
+    params: { slug: product.slug },
+    props: { product, all: published },
+  }));
+}
+
+interface Props { product: Product; all: Product[] }
+const { product, all } = Astro.props;
+
+const draft = product.status === 'draft';
+const missing = [
+  product.images.length === 0 && 'a photo',
+  product.variants.length === 0 && 'a price',
+].filter(Boolean);
+
+/* Which Save this page was built from, so it can tell when a newer one is
+   waiting. Set by GitHub when the publish workflow builds; absent on a
+   machine, where the page simply does not say. */
+const build = process.env.GITHUB_SHA ?? '';
+const branch = editorBranch(process.env.NOINDEX);
+const builtAt = new Intl.DateTimeFormat('en-CA', {
+  hour: 'numeric',
+  minute: '2-digit',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'America/Toronto',
+}).format(new Date());
+
+const inEditor = import.meta.env.DEV
+  ? `/keystatic/collection/products/item/${product.slug}`
+  : `/keystatic/branch/${branch}/collection/products/item/${product.slug}`;
+---
+
+<BaseLayout
+  title={`Preview: ${product.displayTitle}`}
+  description={product.seoDescription}
+  path={`/shop/preview/${product.slug}`}
+  noindex
+  counted={false}
+>
+  <aside
+    class="preview"
+    data-preview
+    data-build={build}
+    data-branch={branch}
+    data-runs={`https://github.com/${REPOSITORY}/actions/workflows/publish.yml`}
+    aria-label="About this preview"
+  >
+    <div class="container preview__row">
+      <p class="preview__what">
+        <strong>{draft ? 'Draft preview' : 'Preview'}</strong>
+        {draft
+          ? 'Customers cannot see this piece yet. This is how it will look once you publish it.'
+          : <>This piece is live. <a href={`/shop/p/${product.slug}`}>See it in the shop</a></>}
+        {missing.length > 0 && <span> Before it can be published it needs {missing.join(' and ')}.</span>}
+      </p>
+      <p class="preview__state">
+        <span data-preview-state>Built {builtAt}</span>
+        <a href={inEditor}>Back to the editor</a>
+      </p>
+    </div>
+  </aside>
+
+  <Listing product={product} all={all} preview />
+</BaseLayout>
+
+<script is:inline>
+  /* Has this page caught up with the last Save? Ask every so often; when a
+     newer Save has been built, reload. All of it is for the person editing:
+     a failure here leaves the preview as it is, saying when it was built. */
+  (() => {
+    const strip = document.querySelector('[data-preview]');
+    const state = strip && strip.querySelector('[data-preview-state]');
+    if (!strip || !state || !strip.dataset.build) return;
+    const { build, branch, runs } = strip.dataset;
+    const builtText = state.textContent;
+    let waitingSince = 0;
+
+    const say = (text, link) => {
+      state.textContent = text + ' ';
+      if (link) {
+        const a = document.createElement('a');
+        a.href = link.href;
+        a.textContent = link.text;
+        a.target = '_blank';
+        a.rel = 'noreferrer';
+        state.append(a, ' ');
+      }
+    };
+
+    async function check() {
+      if (document.visibilityState !== 'visible') return;
+      let current = null;
+      try {
+        const res = await fetch(`/api/admin/build?branch=${encodeURIComponent(branch)}&have=${encodeURIComponent(build)}`);
+        if (res.ok) current = (await res.json()).current;
+      } catch {}
+
+      if (current === true) {
+        waitingSince = 0;
+        say(`Up to date with your last save. ${builtText}`.trim());
+        return;
+      }
+      if (current !== false) return; // could not tell: leave what is shown
+
+      waitingSince = waitingSince || Date.now();
+      const minutes = (Date.now() - waitingSince) / 60000;
+      if (minutes < 7) say('Your latest save is being built. This page will update by itself, in about three minutes.');
+      else say('Still waiting for your latest save. If it was refused, the reason is here:', { href: runs, text: 'Did my change publish?' });
+
+      // Has the newer build arrived? This same address then carries a new build.
+      try {
+        const page = await fetch(location.href, { cache: 'no-store' });
+        if (page.status === 404) return say('This piece is no longer at this address. Open its preview again from the editor.');
+        const now = /data-build="([0-9a-f]+)"/.exec(await page.text());
+        if (now && now[1] !== build) location.reload();
+      } catch {}
+    }
+
+    check();
+    setInterval(check, 20000);
+    document.addEventListener('visibilitychange', check);
+  })();
+</script>
+
+<style>
+  .preview {
+    background: var(--c-surface-alt, #f4f1ec);
+    border-bottom: 1px solid var(--c-border);
+    font-size: var(--t-sm);
+    color: var(--c-text-strong);
+  }
+  .preview__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-5);
+    justify-content: space-between;
+    padding-block: var(--s-3);
+  }
+  .preview p { margin: 0; }
+  .preview strong { margin-right: var(--s-2); text-transform: uppercase; letter-spacing: 0.06em; font-size: var(--t-xs); }
+  .preview a { text-decoration: underline; }
+  .preview__state { color: var(--c-text-muted); }
+  .preview__state a { margin-left: var(--s-2); color: var(--c-text-strong); }
+</style>

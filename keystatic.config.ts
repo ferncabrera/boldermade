@@ -148,6 +148,9 @@ export default config({
       format: { contentField: 'description' },
       columns: ['title', 'status'],
       entryLayout: 'content',
+      // The "Preview" button on a piece: its listing as customers will see it,
+      // draft or not, built from the last Save (src/pages/shop/preview).
+      previewUrl: '/shop/preview/{slug}',
       schema: {
         title: fields.slug({
           name: { label: 'Name', validation: { isRequired: true } },

@@ -12,9 +12,11 @@ import { buildSeo, canonical, organizationLd, websiteLd, type SeoInput } from '.
 
 interface Props extends SeoInput {
   jsonLd?: unknown[];
+  /** False for a page that is not a visit to the shop: the editor's preview of a piece. */
+  counted?: boolean;
 }
 
-const { jsonLd = [], ...seoInput } = Astro.props;
+const { jsonLd = [], counted = true, ...seoInput } = Astro.props;
 
 /* Pages without a photo of their own share the home hero, or failing that the
    first purchasable piece. A real photograph beats a generic card, and it
@@ -36,8 +38,8 @@ const structured = [organizationLd(), websiteLd(), ...jsonLd];
 /* Optional, and only ever on the real site — staging traffic is not traffic.
    All are public values, set as build-time variables (docs/DEPLOY.md). */
 const live = process.env.NOINDEX !== '1';
-const analyticsToken = CLOUDFLARE_TOKEN;
-const gaId = GA_MEASUREMENT_ID;
+const analyticsToken = counted ? CLOUDFLARE_TOKEN : undefined;
+const gaId = counted ? GA_MEASUREMENT_ID : undefined;
 const searchConsole = live ? import.meta.env.PUBLIC_GSC_VERIFICATION : undefined;
 ---
 
