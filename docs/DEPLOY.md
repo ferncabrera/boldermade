@@ -10,31 +10,38 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, checkout, forms, editor, tests | ✅ 88 unit + 100 browser tests pass, locally and on GitHub |
-| Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` |
+| Site, checkout, forms, editor, tests | ✅ 96 unit tests, and the browser tests on both builds (105 on the live shop's, 104 on staging's), locally and on GitHub |
+| Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` (the live shop) or `staging` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
-| Domain on Cloudflare | ✅ nameservers moved 28 Nov; records still point at Squarespace ([ACCOUNTS.md](ACCOUNTS.md)) |
+| Domain on Cloudflare | ✅ nameservers moved 28 Nov ([ACCOUNTS.md](ACCOUNTS.md)); since 2 Dec `www` is the Worker, and the bare domain redirects to it (the redirect as reported by Fern: a cloud session's network cannot reach the bare domain) |
 | Deploy secrets in GitHub | ✅ `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | Cloudflare Access on `staging.boldermade.ca` | ✅ created ahead of the hostname |
 | Stripe (sandbox), Resend | ✅ working locally: checkout, webhook, sold-out guard and order email verified by Fern |
-| Staging | ✅ `boldermade-staging` deployed to `staging.boldermade.ca` on 28 Nov (first deploy: 3m14s from merge) |
+| Staging | ✅ `boldermade-staging` at `staging.boldermade.ca` since 28 Nov; built from the `staging` branch, with an editor of its own ([Staging](#staging)) |
 | Staging secrets, sandbox webhook, checkout test on staging | ✅ 28 Nov, reported by the account-setup session: a sandbox purchase on staging (bolder bird, size 12), webhook 200, order email received |
 | The editor's sign-in (a GitHub App and three secrets) | ✅ working on staging since 29 Nov: sign-in, saves, photos, deleting a piece, a refused save ([VALIDATION.md](VALIDATION.md) §7). Samantha has signed in with her own account |
 | Analytics | ✅ 29 Nov: Cloudflare Web Analytics (set to the manual snippet) and Google Analytics 4 (`G-CDE6B2Z2N4`, Search Console linked, 14-month retention); both repository variables set. Counting starts with the first production build |
-| Production | ❌ not deployed; its route is commented out |
+| Production | ✅ live at `www.boldermade.ca` since 2 Dec 2026. Checked that day: every page, both analytics tags (once each), the webhook and editor secrets, the sitemap, and all 15 old Squarespace addresses |
 
 Stripe has been exercised for real, locally and on staging. What has not been
-seen yet is production: live keys, the live webhook, the stock commit after a
-sale (production only, by design), and the real domain — the cutover checklist
-below.
+seen yet on the live shop is a sale from end to end: a real payment, the order
+email, and the stock commit that marks the piece Sold by itself — the open
+items of the cutover checklist below.
 
 ---
 
 ## How publishing works
 
-Every change to the shop is a commit to `main`, and a push to `main` runs the
-workflow:
+The branch decides the site:
+
+| Branch | Site | Worker | Build |
+|---|---|---|---|
+| `main` | the live shop, `www.boldermade.ca` | `boldermade` | indexable, with analytics |
+| `staging` | `staging.boldermade.ca`, behind Cloudflare Access | `boldermade-staging` | un-indexable, no analytics |
+
+Every change to either site is a commit to its branch, and a push to either
+runs the workflow:
 
 1. install, and check the content (prices, stock, shipping options) — a
    problem in the content stops the run here, spelled out in this step's log
@@ -46,23 +53,20 @@ workflow:
 6. preflight
 7. deploy
 
-If any step fails, nothing is deployed and the site stays as it was. GitHub
-emails whoever pushed. Pull requests run steps 1–6 and never deploy.
+If any step fails, nothing is deployed and that site stays as it was. GitHub
+emails whoever pushed. Pull requests run steps 1–6 and never deploy. A pull
+request is built the way the branch it targets will be, so one into `main` is
+tested as the live shop, analytics included.
 
 Several pushes in quick succession — Samantha saving three times in a minute —
-do not queue up: one run at a time, and a push that arrives while another
-waits replaces it, so the newest content always publishes and the runs in
-between show as *cancelled*. That is expected.
+do not queue up: one run at a time per branch, and a push that arrives while
+another waits replaces it, so the newest content always publishes and the runs
+in between show as *cancelled*. That is expected.
 
-**Where `main` deploys** is one repository variable, `DEPLOY_TARGET`
-(GitHub → Settings → Secrets and variables → Actions → Variables):
-
-| `DEPLOY_TARGET` | Deploys to | Build |
-|---|---|---|
-| unset, or `staging` | Worker `boldermade-staging` → `staging.boldermade.ca` | un-indexable |
-| `production` | Worker `boldermade` → the live shop | indexable |
-
-Before cutover it stays unset. Setting it to `production` is part of cutover.
+The workflow never writes to the repository, and it has no setting for what
+deploys where: the two branch names are in the workflow file. (Until cutover a
+repository variable, `DEPLOY_TARGET`, chose where `main` deployed. It is no
+longer read, and can be deleted.)
 
 ### What the workflow needs
 
@@ -70,7 +74,6 @@ Before cutover it stays unset. Setting it to `production` is part of cutover.
 |---|---|---|
 | Secret | `CLOUDFLARE_API_TOKEN` | deploying (template "Edit Cloudflare Workers") |
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | deploying |
-| Variable | `DEPLOY_TARGET` | see above |
 | Variable, optional | `PUBLIC_TURNSTILE_SITE_KEY` | spam check on the forms |
 | Variable, optional | `PUBLIC_CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics (production builds only) — [Analytics](#analytics) |
 | Variable, optional | `PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 (production builds only) — read [Analytics](#analytics) first |
@@ -79,6 +82,76 @@ Before cutover it stays unset. Setting it to `production` is part of cutover.
 
 Without the two secrets the workflow still runs every check and skips the
 deploy with a notice.
+
+---
+
+## Staging
+
+`staging.boldermade.ca` is a second, private copy of the shop, for trying
+something before it is live: a change to the site, a change to the editor's
+forms, or a practice save. It is built from the `staging` branch exactly as the
+live shop is built from `main`, by the same workflow, with the same checks.
+
+**What it does not share with the live shop**
+
+| | Live shop | Staging |
+|---|---|---|
+| Content and code | `main` | `staging` |
+| The editor at `/keystatic` saves to | `main` | `staging`; it says **bolder — staging** in its corner |
+| Payments | Stripe, live | the Stripe sandbox: test cards, no money |
+| Sold-out flags | its own store (KV) | its own store |
+| A sale marks the piece sold in the repository | yes, on `main` | never: it has no `GITHUB_TOKEN` and no `GITHUB_REPO` |
+| Order and form emails | to Samantha | to you, from "bolder staging" |
+| Analytics, search engines | on | none; and it sits behind Cloudflare Access |
+
+**Each editor is held to its own branch** (`src/lib/editor-branch.ts`).
+Keystatic's editor will work on any branch of the repository: it opens the
+default branch, `main`, and has a menu for switching. Left alone, staging's
+editor would open `main` and its saves would go live. So opening an editor goes
+to its own branch, and choosing another one comes straight back. A save on
+staging cannot reach the shop, and a save on the shop cannot land on staging,
+where it would never be published.
+
+**One rule: nothing is merged from `staging` into `main`.** `staging` holds
+test pieces, practice saves and half-finished work. A change reaches the shop
+from its own branch. The workflow refuses a pull request from `staging` into
+`main`; nothing stops a merge made by hand, so do not make one.
+
+**To try a change on staging**, from its branch (cut from an up-to-date
+`main`):
+
+```bash
+git push --force origin HEAD:refs/heads/staging
+```
+
+Staging is then the live shop plus that branch, and three minutes later it is
+at `staging.boldermade.ca`. Try it there, the editor included. When it is
+right, open the pull request from the branch into `main` as usual.
+
+The push replaces whatever was on staging, practice saves included. To add a
+branch to what is already there instead, open a pull request from it into
+`staging` and merge that; this also works from GitHub's website, with no
+terminal.
+
+**To make staging a copy of the live shop again**, after a test or when its
+content has fallen behind:
+
+```bash
+git fetch origin main && git push --force origin origin/main:refs/heads/staging
+```
+
+Staging does not follow the shop by itself. A save or a sale on the shop
+reaches staging the next time either command above is run. (Following it
+automatically would mean the workflow pushing to the repository, and a second
+build for every save.)
+
+**To keep something made in staging's editor**, copy that one commit onto a
+branch (`git cherry-pick <commit>`) and open a pull request from it.
+
+**Setting it up — once.** Create the branch from `main` with the second
+command above; the push publishes it. Staging's Worker keeps its three
+`KEYSTATIC_*` secrets, and the editor's GitHub App keeps staging's redirect
+URI.
 
 ---
 
@@ -117,6 +190,9 @@ To deploy by hand instead of through the workflow:
 ```bash
 npm run deploy:staging     # build (noindex) → preflight → wrangler deploy --env staging
 ```
+
+That puts your checkout on staging only until the next push to the `staging`
+branch, which publishes the branch again.
 
 ---
 
@@ -269,8 +345,8 @@ browser, so only real visits to the real shop are counted.
 4. Repository variable `PUBLIC_CF_ANALYTICS_TOKEN` = the token alone. Anything
    else, the whole snippet included, is left out of the build with a warning
    in its log. The site writes its own tag, the same as Cloudflare's snippet.
-   It is in every page from the next publish after `DEPLOY_TARGET` is
-   `production`.
+   It is in every page of the live shop from the next publish; never in
+   staging's.
 
 To let Samantha see it without the rest of the Cloudflare account: Manage
 Account → Members → invite her with the read-only *Analytics* role.
@@ -340,13 +416,13 @@ pieces get looked at, and where buyers come from.
 
 ## How the shop is edited
 
-Content is files in this repository, and a change is a commit to `main`. There
-are three ways to make one, and they all write the same files:
+Content is files in this repository, and a change to the shop is a commit to
+`main`. There are three ways to make one, and they all write the same files:
 
-- **The editor**, at `/keystatic` on the site. A form for every piece, page,
-  policy and shipping option. Samantha signs in with her GitHub account; each
-  **Save** is a commit to `main` in her name, and the publish workflow takes it
-  from there. This is her main route ([EDITING.md](EDITING.md)).
+- **The editor**, at `www.boldermade.ca/keystatic`. A form for every piece,
+  page, policy and shipping option. Samantha signs in with her GitHub account;
+  each **Save** is a commit to `main` in her name, and the publish workflow
+  takes it from there. This is her main route ([EDITING.md](EDITING.md)).
 - **Asking Claude**, for anything the forms make tedious (twenty prices at
   once) or cannot do. `CLAUDE.md` gives the session the rules.
 - **By hand**, or `npm run dev` and the same editor at
@@ -370,48 +446,38 @@ is not a number) before Save.
 - **Who may edit is decided by GitHub**, not by this site: a person needs write
   access to this repository. Anyone can load the page and press "Log in with
   GitHub"; without that access they reach a "repository not found" screen.
-- There is one set of content, on `main`, whichever editor saves it.
+- The shop's content is `main`, and only the shop's editor saves to it.
+  Staging has the same editor on its own branch, for trying things
+  ([Staging](#staging)).
 
-### Samantha's process — decided 29 November
+### Samantha's process
 
-**After launch: one editor, one branch.** She edits at
+**For the shop: one editor, one branch** (decided 29 November). She edits at
 `www.boldermade.ca/keystatic`; every Save is a commit to `main`, checked and
 live in about three minutes, as on Squarespace. A new piece stays on *Draft*
 until she publishes it. A save that fails the checks deploys nothing and emails
 her. Bulk changes and undoing go through Claude, on a branch and a pull
-request. She never uses staging and never creates a branch.
+request. She never creates a branch.
 
-**Staging after launch is yours, for code.** `main` then deploys to
-production, so a save in the *staging* editor would go live on the shop while
-staging itself stays stale — which is why the cutover checklist deletes the
-staging Worker's three `KEYSTATIC_*` secrets. Code changes go through pull
-requests; to look at one before merging, `npm run deploy:staging` from its
-branch. To try a change to the editor's forms, `npm run dev`: the same editor,
-saving to your checkout, publishing nothing.
+**Staging is for trying things, hers included** (decided 2 December; the first
+plan switched staging's editor off at launch). `staging.boldermade.ca/keystatic`
+is the same editor on a copy of the shop. It is labelled, it saves to the
+`staging` branch, and nothing in it reaches a customer. She can practise there,
+and it is where a change to the site or to the editor's forms is shown to her
+before it is live ([Staging](#staging)). What she does on staging stays on
+staging: to make a change real she makes it in the shop's editor.
 
-**Why not a preview branch** (her saves to a `staging` branch, published by
-merging it into `main`): publishing would become merging a pull request on
+**Why her saves do not go through staging first** (a preview branch, published
+by merging it into `main`): publishing would become merging a pull request on
 GitHub; the branch would fall behind `main` with every sale's stock commit, and
 merging it back is the "changed underneath you" conflict of the editor's
 trap, only bigger; and what a preview would catch, the content checks already
-stop, with *Draft* for "not ready yet". What she gives up is seeing a page
-before it is live — the editor shows forms, not pages. If she misses that, the
-cheapest addition is staging also building drafts, at the cost of a second
-build per publish.
+stop, with *Draft* for "not ready yet". What she gives up is seeing her own
+change on a page before it is live. She can still try it on staging first and
+then repeat it on the shop.
 
-**Until launch, Squarespace is the shop.** The cutover sync (`npm run sync`)
-takes each existing piece's title, price, sale, stock, description, photos and
-collections from Squarespace, over whatever the repository has. So until then:
-
-- on Squarespace, as usual: anything about existing pieces, and new pieces
-  for sale;
-- in the editor on staging, which carries over to launch: the policies (and
-  her sign-off), the pages, the notices, shipping, and each piece's lead time,
-  materials, stone, care, photo descriptions and search fields — the fields
-  the sync never touches.
-
-The sync reports every difference before `--write`, so a change made in the
-wrong place shows up there rather than vanishing silently.
+Squarespace was the shop until 2 December 2026. Nothing is edited there any
+more, and `npm run sync`, which copied from it, has nothing left to read.
 
 ### Setting it up — once
 
@@ -560,6 +626,15 @@ GitHub App does the same for both Workers at once.
 
 ## Cutover checklist
 
+**The switch was made on 2 December 2026**: `www.boldermade.ca` has been the
+new site since publish run 59 that day. This is the checklist as it was used,
+kept as the record. The items still unticked below are being closed out; where
+the day went differently from the plan is written up once they are.
+
+`DEPLOY_TARGET`, the repository variable the steps below set, was the switch
+on the day. The workflow no longer reads it: `main` is the live shop
+([How publishing works](#how-publishing-works)).
+
 The full reasoning is in [MIGRATION_PLAN.md](MIGRATION_PLAN.md) §13. Not during
 the holiday season; a quiet weekday morning.
 
@@ -606,7 +681,7 @@ Squarespace site keeps answering until the last visitor's DNS has moved.
 
 *Then, without hurry.*
 
-- [ ] Switch off the staging editor: `npx wrangler secret delete KEYSTATIC_SECRET --env staging`, and the same for `KEYSTATIC_GITHUB_CLIENT_ID` and `KEYSTATIC_GITHUB_CLIENT_SECRET`. From now on `main` publishes to production, so a save there would go live while staging stays stale
+- [x] ~~Switch off the staging editor~~ Dropped on 2 December: staging keeps its editor, which saves to the `staging` branch and cannot reach the shop ([Staging](#staging)). Its three `KEYSTATIC_*` secrets stay
 - [ ] Samantha: her bookmark becomes `www.boldermade.ca/keystatic`, she signs in there once, and nothing more is changed on Squarespace
 
 - [ ] The bare domain: edit **one** of the four `A` records on `@` to `192.0.2.1`, proxied (orange cloud); then delete the other three and the `HTTPS` record on `@`. Until you do, `boldermade.ca` still goes to Squarespace, which forwards to `www` — the new site — so nothing is broken in the meantime
@@ -616,8 +691,8 @@ Squarespace site keeps answering until the last visitor's DNS has moved.
 - [ ] Search Console: submit `https://www.boldermade.ca/sitemap-index.xml`
 - [ ] A day later: take the Squarespace site private. **Do not cancel the domain** — it is registered there; only the website plan goes, and not yet
 
-After the switch `main` publishes to production and staging stops updating by
-itself. To refresh staging, run `npm run deploy:staging` from your machine.
+After the switch `main` publishes to production. Staging is published from
+the `staging` branch ([Staging](#staging)).
 
 **After**
 
@@ -627,17 +702,12 @@ itself. To refresh staging, run `npm run deploy:staging` from your machine.
 
 ### Rollback
 
-Set `DEPLOY_TARGET` back to `staging`, remove the custom domain from the
-`boldermade` Worker in the Cloudflare dashboard, switch the Redirect Rule off,
-and put back the Squarespace records, all DNS-only:
+There is no going back to Squarespace: its website plan had lapsed by the
+morning of 2 December, and its address answers "Website Expired". (The domain
+is still registered there; that is separate, and must be kept renewed.)
 
-```
-A      @    198.185.159.144, 198.185.159.145, 198.49.23.144, 198.49.23.145
-CNAME  www  ext-sq.squarespace.com
-HTTPS  @    1 . alpn="h2,http/1.1" ipv4hint=<the four addresses above>
-```
-
-Squarespace answers again as soon as DNS does. (Going all the way back to
-Squarespace's nameservers is also possible but slower, and should not be
-needed.) Orders taken in between are in
-Stripe and are unaffected.
+If a change breaks the shop, undo the change: revert its commit on `main`, or
+ask Claude to "undo the last change". The site as it was is back in about
+three minutes. A publish that fails its checks deploys nothing, so the shop
+stays on the last version that passed. Orders are in Stripe and are unaffected
+either way.

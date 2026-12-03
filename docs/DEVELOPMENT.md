@@ -74,6 +74,21 @@ To use a browser you already have, set `PW_CHROMIUM=/path/to/chrome`.
 
 ---
 
+## Trying a change on staging
+
+`staging.boldermade.ca` is the whole site on the real runtime, with a sandbox
+Stripe and an editor of its own, built from the `staging` branch. From your
+branch:
+
+```bash
+git push --force origin HEAD:refs/heads/staging   # staging is now that branch; three minutes
+```
+
+What that replaces, how to reset it, and why nothing is ever merged from
+`staging`: [DEPLOY.md](DEPLOY.md#staging).
+
+---
+
 ## Where things are
 
 **Content is data, not code.** `content/` holds every word and number Samantha

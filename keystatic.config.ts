@@ -104,9 +104,11 @@ const variant = fields.object(
 --------------------------------------------------------------------------- */
 
 export default config({
-  // In `npm run dev` the editor works on the files in this checkout. On the
-  // deployed site it signs in with GitHub and every Save is a commit to main,
-  // which the publish workflow then checks, builds and deploys.
+  // In `npm run dev` the editor works on the files in this checkout. On a
+  // deployed site it signs in with GitHub and every Save is a commit to that
+  // site's own branch (main for the shop, staging for staging; the editor is
+  // held to it by src/lib/editor-branch.ts), which the publish workflow then
+  // checks, builds and deploys.
   storage:
     process.env.NODE_ENV === 'development'
       ? { kind: 'local' }

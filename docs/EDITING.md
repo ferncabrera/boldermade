@@ -13,23 +13,17 @@ Either way the change appears on the site **about three minutes** later.
 
 ## The editor
 
-**Where:** `boldermade.ca/keystatic` — bookmark it. It works on your phone; a
-laptop is more comfortable for long text.
+**Where:** `www.boldermade.ca/keystatic` — bookmark it. It works on your phone;
+a laptop is more comfortable for long text. Everything you save there is the
+real shop.
 
-**Until the new site is live**, the editor is at
-`staging.boldermade.ca/keystatic`, and Squarespace is still your shop. So for
-now:
-
-- **On Squarespace, as usual:** prices, sales, stock, descriptions and photos
-  of your pieces, and new pieces for sale. On launch day Fern copies all of it
-  across.
-- **In the new editor** — and it will all be there on launch day: your
-  policies (untick *Still a draft* on each one you're happy with), the pages,
-  the notices across the top, shipping, and each piece's lead time,
-  materials, stone, care notes and photo descriptions.
-
-**After launch** there is only one place: `boldermade.ca/keystatic`. The
-staging address stops letting you in, and Squarespace is done with.
+**A practice copy.** `staging.boldermade.ca/keystatic` is the same editor on a
+private copy of the whole site. It says **bolder — staging** in its top corner,
+so you can always tell the two apart. Nothing you do there reaches your
+customers: it is the place to try something you are unsure of, and it is where
+Fern shows you a change to the site before it goes live. It is only a copy.
+To make a change real, make it in the real editor. Fern or Claude may reset
+the copy to match the shop at any time, which wipes whatever was tried there.
 
 **Signing in:** press **Log in with GitHub**. Fern sets up the GitHub account
 with you once; after that the editor remembers you.
@@ -181,8 +175,7 @@ customer their receipt.
 
 ## Seeing how the shop is doing
 
-Squarespace had one Analytics page. Now each question has its own place, and
-Fern switches the last two on at launch:
+Squarespace had one Analytics page. Now each question has its own place:
 
 | I want to know… | Look in |
 |---|---|

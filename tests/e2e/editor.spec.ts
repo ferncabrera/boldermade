@@ -13,6 +13,11 @@ import { sitemapPaths } from './fixtures.ts';
  */
 const clientId = /^KEYSTATIC_GITHUB_CLIENT_ID=(.+)$/m.exec(readFileSync(join(process.cwd(), 'tests/e2e/e2e.env'), 'utf8'))![1]!;
 
+/** Each site's editor saves to its own branch: staging's to `staging`, the live shop's to `main`. */
+const staging = process.env.NOINDEX === '1';
+const branch = staging ? 'staging' : 'main';
+const otherBranch = staging ? 'main' : 'staging';
+
 test.describe('the editor’s page', () => {
   // The second and third are addresses the editor makes up in the browser.
   const addresses = ['/keystatic', '/keystatic/branch/main', '/keystatic/branch/main/collection/products/item/anything'];
@@ -21,7 +26,7 @@ test.describe('the editor’s page', () => {
     for (const path of addresses) {
       const res = await request.get(path);
       expect(res.status(), path).toBe(200);
-      expect(await res.text(), path).toContain('<title>bolder — editor</title>');
+      expect(await res.text(), path).toContain(`<title>bolder — ${staging ? 'staging editor' : 'editor'}</title>`);
     }
   });
 
@@ -47,6 +52,46 @@ test.describe('the editor’s page', () => {
     for (const path of ['/', '/shop', '/contact']) {
       expect(await (await request.get(path)).text(), path).not.toContain('keystatic');
     }
+  });
+});
+
+test.describe('each site’s editor works on its own branch, and no other', () => {
+  const home = `/keystatic/branch/${branch}`;
+
+  test('the page says which: staging on a staging build, main on the live shop', async ({ request }) => {
+    const page = await (await request.get('/keystatic')).text();
+    expect(page).toContain(`data-editor-branch="${branch}"`);
+    expect(page.includes('data-editor-label="staging"'), 'labelled as staging').toBe(staging);
+  });
+
+  test('opening the editor goes to that branch, and signing in comes back to it', async ({ page }) => {
+    await page.goto('/keystatic');
+    await expect(page).toHaveURL(new RegExp(`${home}$`));
+    await expect(page.getByRole('button', { name: /log in with github/i })).toHaveAttribute(
+      'href',
+      `/api/keystatic/github/login?from=${encodeURIComponent(`branch/${branch}`)}`
+    );
+  });
+
+  test('an address on the other site’s branch is brought back, at the same place', async ({ page }) => {
+    await page.goto(`/keystatic/branch/${otherBranch}/collection/products/item/alien-ring`);
+    await expect(page).toHaveURL(new RegExp(`${home}/collection/products/item/alien-ring$`));
+  });
+
+  test('switching branch inside the editor is undone, with a fresh start', async ({ page }) => {
+    await page.goto(`${home}/collection/products`);
+    await expect(page.getByRole('button', { name: /log in with github/i })).toBeVisible();
+    await page.evaluate(() => { (window as unknown as { sameVisit?: true }).sameVisit = true; });
+
+    // What the editor's branch menu does: change the address without loading a page.
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.evaluate((to) => history.pushState(null, '', to), `/keystatic/branch/${otherBranch}/collection/products`),
+    ]);
+    await expect(page).toHaveURL(new RegExp(`${home}/collection/products$`));
+    // The page was loaded again, so the editor starts over on the right branch
+    // instead of carrying on with the other one under a corrected address.
+    expect(await page.evaluate(() => (window as unknown as { sameVisit?: true }).sameVisit)).toBeUndefined();
   });
 });
 

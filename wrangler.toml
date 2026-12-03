@@ -64,12 +64,9 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Production address
+# Production address — the live shop since 2 December 2026
 #
-# Deliberately switched off. Uncommenting this route is half of the cutover
-# (the other half is the DEPLOY_TARGET repository variable): a production
-# deploy with it attaches www.boldermade.ca and replaces the Squarespace
-# record. Do it only from the checklist in docs/DEPLOY.md.
+# Deployed from the `main` branch by .github/workflows/publish.yml.
 # ─────────────────────────────────────────────────────────────────────────────
 [[routes]]
 pattern = "www.boldermade.ca"
@@ -83,8 +80,9 @@ custom_domain = true
 # Staging — `wrangler deploy --env staging`
 #
 # A separate Worker with its own address and its own sold-out store, so a test
-# purchase on staging can never mark a real piece as sold. It is built with
-# NOINDEX=1 and must sit behind Cloudflare Access (docs/DEPLOY.md).
+# purchase on staging can never mark a real piece as sold. It is deployed from
+# the `staging` branch, built with NOINDEX=1, and must sit behind Cloudflare
+# Access (docs/DEPLOY.md, "Staging").
 #
 # Bindings and vars are not inherited by an environment, so they are repeated.
 # ─────────────────────────────────────────────────────────────────────────────
