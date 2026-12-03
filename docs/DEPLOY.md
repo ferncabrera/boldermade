@@ -22,7 +22,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 | Staging secrets, sandbox webhook, checkout test on staging | ✅ 28 Nov, reported by the account-setup session: a sandbox purchase on staging (bolder bird, size 12), webhook 200, order email received |
 | The editor's sign-in (a GitHub App and three secrets) | ✅ working on staging since 29 Nov: sign-in, saves, photos, deleting a piece, a refused save ([VALIDATION.md](VALIDATION.md) §7). Samantha has signed in with her own account |
 | Analytics | ✅ 29 Nov: Cloudflare Web Analytics (set to the manual snippet) and Google Analytics 4 (`G-CDE6B2Z2N4`, Search Console linked, 14-month retention); both repository variables set. Counting starts with the first production build |
-| The editor's own pages | ✅ live since 2 Dec: [Numbers & links](#the-numbers--links-page) (sales, visitors, searches; all three sources seen with real data on staging) and a [Preview](#previewing-a-piece) of every piece. Not yet seen on the live site signed in: the preview reloading itself after a save |
+| The editor's own pages | ✅ live since 2 Dec: [Numbers & links](#the-numbers--links-page) (sales, visitors, searches; all three sources seen with real data on staging) and a [Preview](#previewing-a-piece) of every piece. The preview was tried signed in by Fern on 2 Dec and worked |
 | Production | ✅ live at `www.boldermade.ca` since 2 Dec 2026. Checked that day: every page, both analytics tags (once each), the webhook and editor secrets, the sitemap, and all 15 old Squarespace addresses |
 
 Stripe has been exercised for real, locally and on staging. What has not been
