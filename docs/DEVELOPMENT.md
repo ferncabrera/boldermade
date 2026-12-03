@@ -65,7 +65,7 @@ delete `.wrangler/state/`.
 | `npm run build` | Production build into `dist/` |
 | `npm run build:staging` | The same, un-indexable (`NOINDEX=1`) |
 | `npm run preflight` | The gate that runs before every deploy |
-| `npm run sync` | Compare the repo with the live Squarespace shop; `-- --write` applies it |
+| `npm run sync` | Retired. It copied pieces from the Squarespace shop, which expired on 2 December 2026; kept for the record |
 | `npm run images:shrink` | Shrink oversized photos in `src/assets`; `-- --check` only reports |
 | `npm run verify:redirects -- <origin>` | Every old Squarespace address is one 301 to a 200 |
 
@@ -102,10 +102,16 @@ build time and hand typed objects to the pages.
 a path into responsive WebP renditions at build time. Nothing is resized at
 request time, and the originals are removed from `dist/` after the build.
 
-**The server is `worker/`**, about 400 lines against the plain Workers API:
-`index.ts` routes three paths, and `checkout.ts`, `webhook.ts` and `contact.ts`
-handle them. Wrangler bundles it; Astro never sees it. `wrangler.toml` sends
-only `/api/*` to it (`run_worker_first`), so serving a page runs no code.
+**The server is `worker/`**, written against the plain Workers API.
+`index.ts` routes; `checkout.ts`, `webhook.ts` and `contact.ts` are the shop;
+`editor.ts` is the editor's sign-in; `admin.ts`, `cloudflare.ts` and
+`google.ts` are the numbers on the editor's overview page; `preview.ts` decides
+who is served a piece's preview. Wrangler bundles it; Astro never sees it.
+`wrangler.toml` sends only `/api/*`, `/keystatic/*` and `/shop/preview/*` to it
+(`run_worker_first`), so serving a shop page runs no code.
+
+**A listing is one component**, `src/components/Listing.astro`, shown by the
+live page and by the editor's preview. Change how a listing looks there.
 
 **Money and stock rules are pure functions with tests.**
 `src/lib/checkout.ts` turns a cart into Stripe parameters; `src/lib/stock.ts`

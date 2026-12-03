@@ -10,6 +10,11 @@ anything from the repo, and neither changes what customers see.
 
 ## Status — 28 November 2026
 
+**Since then:** the shop went live on this setup on 2 December 2026, and the
+editor's sign-in has been working since 29 November. The current state and
+the record of the switch are in [DEPLOY.md](DEPLOY.md#cutover-checklist). This
+page is kept as the account-setup runbook it was.
+
 Everything on this page that can be done before a deploy is done.
 
 | | State |
@@ -178,6 +183,6 @@ The publish workflow is written and waiting for these two values
 - Squarespace does allow custom nameservers for this `.ca` domain. No registrar
   transfer was needed. The domain renews 2027-10-31.
 - Cloudflare's DNS import missed one record: an `HTTPS` record on `@` that
-  hints Squarespace's addresses. It was added by hand. **It must be removed on
-  cutover day**, or browsers that honour it will keep going to Squarespace.
+  hints Squarespace's addresses. It was added by hand, and removed on cutover
+  day (2 December) with the bare domain's other Squarespace records.
 - There was no MX or SPF record to preserve.

@@ -12,6 +12,10 @@ and deployed from `main` on every push. `staging.boldermade.ca` (behind
 Cloudflare Access) is a private copy for trying a change first, built the same
 way from the `staging` branch. The Squarespace site is retired.
 
+Samantha runs the shop from the editor at `/keystatic`: every piece, page and
+policy is a form; **Numbers & links** shows sales, visitors and searches; and
+each piece has a **Preview** of its listing, drafts included.
+
 | | |
 |---|---|
 | 🧭 **[docs/VALIDATION.md](docs/VALIDATION.md)** | Check everything yourself, step by step |
@@ -83,7 +87,12 @@ The shop went live on 2 December 2026. Still open, from the
 
 1. **A real-card purchase and refund**: the first real test of the order
    email and of a piece marking itself Sold.
-2. **Two weeks of watching Search Console** for pages Google can no longer
-   find.
-3. **Spam protection on the forms** (Cloudflare Turnstile). Until then they
+2. **Samantha's first changes of her own**, in the editor and by asking
+   Claude.
+3. **Two weeks of watching Search Console** (to 16 December) for pages Google
+   can no longer find.
+4. **Squarespace loose ends**: the domain is still registered there and must
+   stay renewed; her old orders are worth exporting if the expired site still
+   allows it.
+5. **Spam protection on the forms** (Cloudflare Turnstile). Until then they
    have a rate limit and a honeypot.

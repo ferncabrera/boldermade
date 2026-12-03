@@ -12,6 +12,12 @@ confidence than the evidence supported.
 
 ## 0. What became of this review — 28 November 2026
 
+**Launched 2 December 2026.** What the switch itself turned up is F23–F25 in
+§4 and "What the day taught" in [DEPLOY.md](DEPLOY.md#what-the-day-taught).
+Of "What is still unproven" below, only the stock commit from the live Worker
+(item 4) and Samantha's own editing (item 5) remain: both wait on the first
+real sale and her first saves.
+
 Everything below this section is the review as written on the 27th, kept as a
 record. This section is the outcome. "Done" means built and covered by a test
 that runs on every publish; "wired" means the code is complete and tested
@@ -164,21 +170,22 @@ GitHub, a save, a photo upload from a phone, the branch prompt.
    exercised yet.
 4. **The stock commit from a deployed Worker** to GitHub has not run. The file
    edit is unit-tested; the two API calls around it are not. Production only,
-   by design, so it is first seen at cutover — do the "buy the cheapest piece"
-   step in the cutover checklist with this in mind.
+   by design. **Still open after launch**: no real sale has been made yet, so
+   the "real card" step of the cutover checklist is its first run.
 5. **Samantha's editing flow** has not been tried with her, and sending photos
    to a Claude session and having them land in `src/assets` has not been tried
    at all.
 
 ### Still needed from you or Samantha
 
-- Staging secrets and a sandbox webhook, then the checkout test on staging
-- One session with Samantha trying the editing flow, with a photo
-- The 17 countries missing from "Tracked International" (shipping options are otherwise her Squarespace settings, copied 28 November; the United States is by quote)
-- Lead time for made-to-order rings
-- Sign-off on policies and sizing
+As of 2 December, after launch (the rest of the 28 November list is done:
+staging's secrets and checkout test, the full shipping list, lead times, and
+her sign-off on the policies and sizing):
+
+- A real-card purchase and refund on the live shop
+- One session with Samantha trying the editing flow, with a photo, and the new Preview button
 - The three FAQ videos, if she wants them on the new site
-- The Squarespace plan and price — the business case in the plan still rests on an unchecked "≈ CAD $40/month"
+- The Squarespace plan and price — the business case in the plan still rests on an unchecked "≈ CAD $40/month". The plan lapsed on 2 December; the domain's registration there has not
 
 ---
 
@@ -266,6 +273,9 @@ Each was reproduced first, then verified after the change.
 | F20 | **A photo placed inside a description would be shown broken**, and fail the publish: the editor's rich-text fields offered an image button, and saved the picture where the site cannot serve it — 29 Nov, on a draft, so nothing broke | Editor test on staging | Images are switched off in all five rich-text fields; a piece's photos go in its Photos list |
 | F21 | **Cloudflare Web Analytics would have counted nothing.** Its repository variable held Cloudflare's whole snippet, not the token in it, and the build put any value into every page's tag unchecked, while the privacy page described it — 29 Nov | PR #13's build log | The build takes only a 32-character token, and leaves anything else out with a warning in its log, as it already did for Google's `G-` ID; unit-tested. The tag now loads the way Cloudflare's current snippet does (`type="module"`) |
 | F22 | **After launch, no publish would have gone live.** The browser tests keep the analytics scripts from loading, the browser reports that as a console error, and the every-page test counted it as a fault: on every page, but only in production builds, which no check had built with analytics yet | The browser tests on a production-style build with both tags, 29 Nov: 19 pages failed | The every-page test ignores exactly those two blocked scripts. The same run, with the browser off the network as on GitHub's runners: 101 passed |
+| F23 | **The first production deploy could not attach `www`.** The plan said Wrangler would replace Squarespace's `CNAME` in the same step. Cloudflare refused: *"already has externally managed DNS records"* (100117) — 2 Dec, at the switch | Publish run 59 | The record was deleted by hand and the custom domain added in the dashboard; the re-run passed. The checklist now says so. `www` was already showing Squarespace's "Website Expired", so nothing was lost |
+| F24 | **With the production route in `wrangler.toml`, the test server claimed to be `www`,** and the editor's sign-in test failed the publish of the route commit — 2 Dec | Publish run 57 | `wrangler dev` is started with `--infer-origin-from-routes=false`. Nothing was deployed by the failed run |
+| F25 | **Staging's editor saved to the live shop.** Keystatic opens the repository's default branch, so once `main` was production a save on staging went live — noticed 2 Dec, before anyone saved there | Reading Keystatic's router | Each site's editor is held to its own branch (`src/lib/editor-branch.ts`), staging publishes from a `staging` branch, and the workflow refuses a pull request from it into `main` |
 
 ---
 

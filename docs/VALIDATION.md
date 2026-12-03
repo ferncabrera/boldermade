@@ -31,9 +31,9 @@ npm run test:all
 | You should see | Meaning |
 |---|---|
 | `tsc` prints nothing | Types are sound |
-| `Tests  96 passed` | Pricing, shipping options, stock edits and the content rules behave |
+| `Tests  141 passed` | Pricing, shipping options, stock edits and the content rules behave |
 | `removed … unused original photos` in the build output | Only resized photos are deployed |
-| `104 passed`, `1 skipped` | Cart, forms, webhook, every page and every old address work on the real Workers runtime. The skipped one needs Google Analytics in the build (below) |
+| `112 passed`, `1 skipped` | Cart, forms, webhook, every page and every old address work on the real Workers runtime. The skipped one needs Google Analytics in the build (below) |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
 
@@ -44,7 +44,7 @@ exactly this for every pull request into `main`. To run it yourself:
 NOINDEX=0 PUBLIC_GA_MEASUREMENT_ID=G-CDE6B2Z2N4 PUBLIC_CF_ANALYTICS_TOKEN=<the token> npm run test:e2e
 ```
 
-`105 passed`. (`NOINDEX=1 npm run test:e2e` is staging's build: `104 passed`,
+`113 passed`. (`NOINDEX=1 npm run test:e2e` is staging's build: `112 passed`,
 `1 skipped`.)
 
 If this passes, the rest of this page is you seeing it with your own eyes.
@@ -317,7 +317,7 @@ piece listed before its text is written publishes.
 
 | | Why | When |
 |---|---|---|
-| A sale committing the stock change | Needs `GITHUB_TOKEN` on a deployed Worker | Production only, by design |
+| A sale committing the stock change | Needs `GITHUB_TOKEN` on a deployed Worker | Production only, by design. Still to be seen: the first real sale (DEPLOY.md, cutover checklist) |
 | Cloudflare Access, real caching, the rate limiter in production | Cloudflare | Staging, now that it is deployed |
-| Email deliverability | Needs the domain verified in Resend | After DNS moves |
-| Visits and sales arriving in Cloudflare Web Analytics and Google Analytics | Their tags are only in a production build, and the test browser cannot reach them. What the shop *would* send is tested (`tests/e2e/analytics.spec.ts`) | After cutover: DEPLOY.md, "Analytics", step 4 |
+| Email deliverability | Needs the domain verified in Resend | Seen: the form's email arrived from the live site, 2 Dec |
+| Visits and sales arriving in Cloudflare Web Analytics and Google Analytics | Their tags are only in a production build, and the test browser cannot reach them. What the shop *would* send is tested (`tests/e2e/analytics.spec.ts`) | Seen since launch: both tags are on the live pages, once each, and Cloudflare's count of the shop's visits was read back through its API on 2 Dec |
