@@ -10,7 +10,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 
 | | Status |
 |---|---|
-| Site, checkout, forms, editor, tests | ✅ 96 unit tests, and the browser tests on both builds (105 on the live shop's, 104 on staging's), locally and on GitHub |
+| Site, checkout, forms, editor, tests | ✅ 141 unit tests, and the browser tests on both builds (113 on the live shop's, 112 on staging's), locally and on GitHub |
 | Publish workflow (`.github/workflows/publish.yml`) | ✅ running on every pull request and every push to `main` (the live shop) or `staging` |
 | KV namespace `SOLD` (production) | ✅ `2a050794a499463d95f1d5674f940242` |
 | KV namespace `SOLD` (staging) | ✅ `4e608c6c24f4490abbe27616435b9a48` |
@@ -22,6 +22,7 @@ Account creation (Stripe, Cloudflare DNS) is walked through in
 | Staging secrets, sandbox webhook, checkout test on staging | ✅ 28 Nov, reported by the account-setup session: a sandbox purchase on staging (bolder bird, size 12), webhook 200, order email received |
 | The editor's sign-in (a GitHub App and three secrets) | ✅ working on staging since 29 Nov: sign-in, saves, photos, deleting a piece, a refused save ([VALIDATION.md](VALIDATION.md) §7). Samantha has signed in with her own account |
 | Analytics | ✅ 29 Nov: Cloudflare Web Analytics (set to the manual snippet) and Google Analytics 4 (`G-CDE6B2Z2N4`, Search Console linked, 14-month retention); both repository variables set. Counting starts with the first production build |
+| The editor's own pages | ✅ live since 2 Dec: [Numbers & links](#the-numbers--links-page) (sales, visitors, searches; all three sources seen with real data on staging) and a [Preview](#previewing-a-piece) of every piece. The preview was tried signed in by Fern on 2 Dec and worked |
 | Production | ✅ live at `www.boldermade.ca` since 2 Dec 2026. Checked that day: every page, both analytics tags (once each), the webhook and editor secrets, the sitemap, and all 15 old Squarespace addresses |
 
 Stripe has been exercised for real, locally and on staging. What has not been
@@ -600,8 +601,8 @@ Or in the dashboard: Workers & Pages → `boldermade-staging` → Settings →
 Variables and Secrets → Add, type *Secret*. A secret takes effect at once — no
 deploy — and later deploys keep it.
 
-For production, at cutover preparation, the same three with `--env=""`: the
-same client ID and secret, and a **new** `KEYSTATIC_SECRET`.
+Production has the same three, set with `--env=""` on 2 December: the same
+client ID and secret, and a `KEYSTATIC_SECRET` of its own.
 
 **4. Install it:** the app's page → **Install App** → the account that owns
 this repository → **Only select repositories** → `boldermade` → Install.
@@ -694,79 +695,104 @@ GitHub App does the same for both Workers at once.
 
 ## Cutover checklist
 
-**The switch was made on 2 December 2026**: `www.boldermade.ca` has been the
-new site since publish run 59 that day. This is the checklist as it was used,
-kept as the record. The items still unticked below are being closed out; where
-the day went differently from the plan is written up once they are.
+**The switch was made on 2 December 2026.** `www.boldermade.ca` has been this
+site since publish run 59 that day. This is the checklist as it was used, kept
+as the record, with what happened beside each step. Four things went
+differently from the plan; they are marked **⚠** and collected under
+[What the day taught](#what-the-day-taught).
 
-`DEPLOY_TARGET`, the repository variable the steps below set, was the switch
-on the day. The workflow no longer reads it: `main` is the live shop
+Three items are still open, marked ☐ **open**:
+a real-card purchase, Samantha's own first changes, and the Squarespace
+loose ends.
+
+`DEPLOY_TARGET`, the repository variable these steps set, was the switch on
+the day. The workflow no longer reads it: `main` is the live shop
 ([How publishing works](#how-publishing-works)).
-
-The full reasoning is in [MIGRATION_PLAN.md](MIGRATION_PLAN.md) §13. Not during
-the holiday season; a quiet weekday morning.
 
 **The week before**
 
 - [x] Stripe account activated in Samantha's name (28 Nov)
-- [ ] A live payment and refund done by hand
+- [ ] ☐ **open** A live payment and refund done by hand. Not done before the switch, and no real sale has been recorded since; it is the "real card" step below
 - [x] Real shipping rates entered; "provisional" unticked — copied from Squarespace, then settled on 29 November: five options, every parcel tracked (no untracked delivery; Norway in Tracked International with the rest; Oceania a flat $40)
 - [x] Policies and sizing page signed off; "Still a draft" unticked on each (29 Nov). Decided then: no ring is resized; ready-made pieces can be returned within 14 days, return shipping paid by the buyer; the sizing page sends people to a ring sizer, not string
 - [x] Lead time filled in on made-to-order rings (29 Nov: bolder bird and drippy honey; *toad ring*, a draft, needs one before it is published)
-- [ ] Production Worker secrets set (live Stripe keys, `GITHUB_TOKEN`, the three `KEYSTATIC_*`)
-- [ ] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook`
+- [x] Production Worker secrets set (2 Dec). Seen from outside: the webhook and the editor's sign-in both answer as configured. `npx wrangler secret list --env=""` showed all eight
+- [x] Live-mode Stripe webhook created for `https://www.boldermade.ca/api/webhook` (2 Dec). Its first real delivery will be the first real sale
 - [x] Search Console property verified by DNS (28 Nov), and linked to Google Analytics (29 Nov)
-- [x] Current rankings exported as a baseline (Search Console → Performance → Export), 29 Nov. It holds one day, 27 Nov, when the property was added: Search Console keeps nothing from before. 5 impressions, 0 clicks, 6 pages — every one resolves on the new site (200, or one 301 to a 200)
+- [x] Current rankings exported as a baseline. The domain property, added 27 Nov, held one day. The older `https://www.boldermade.ca/` property had the history (exported 30 Nov): 29 Aug – 28 Nov, 12 clicks and 1,060 impressions, about 4 clicks a month; "bolder" alone 706 impressions at an average position of 6.4; Canada 835 of the impressions and all the clicks; six pages, every one of which resolves on the new site
 - [x] Analytics decided and both variables set (29 Nov, [Analytics](#analytics))
-- [ ] Samantha has signed in to the editor on staging (done 29 Nov) and made a change herself — including one with a photo from her phone — and watched it appear
-- [ ] She has also made one change by asking Claude, so she knows the second route
+- [ ] ☐ **open** Samantha has signed in to the editor (done 29 Nov, on staging) and made a change herself — including one with a photo from her phone — and watched it appear. Her first save is still to come
+- [ ] ☐ **open** She has also made one change by asking Claude, so she knows the second route
 - [x] Test pieces deleted in the editor (29 Nov)
-- [x] The GitHub App has the `https://www.boldermade.ca/api/keystatic/github/oauth/callback` redirect URI (app settings; confirmed 29 Nov)
+- [x] The GitHub App has the `https://www.boldermade.ca/api/keystatic/github/oauth/callback` redirect URI (confirmed 29 Nov; the live editor's sign-in redirects to GitHub with it)
 
-**On the day**
+**On the day — 2 December**
 
-The order matters. Done this way nothing is unreachable at any point: the
-Squarespace site keeps answering until the last visitor's DNS has moved.
+*Preparation.*
 
-*Preparation — changes nothing a customer can see. Can be done days ahead.*
+- [x] Search Console exported again: done from the older property, above. The screenshot of Squarespace's own traffic sources was not taken, and cannot be now
+- [x] Edge certificate active: `www` has served over HTTPS since the switch
+- [x] The live site's build, analytics included, passed the browser tests here before the switch (101 at the time), and has on GitHub in every run since
+- [x] `npm run deploy` from Fern's machine created the `boldermade` Worker with no address
+- [x] Its eight secrets set
+- [x] Stripe live webhook endpoint added, both events
+- [x] Stripe live payment methods: cards, wallets and Klarna on
+- [x] Redirect Rule created: `boldermade.ca` → `https://www.boldermade.ca` + the path, 301, query string preserved
+- [x] **⚠** The production `[[routes]]` block was uncommented, by a commit straight to `main` (`f85d8b4`). Its run (57) failed: a browser test, not the site. Fixed by pull request #18, whose merge became the switch
 
-- [ ] Search Console → Performance → **Last 3 months** → Export again, now that it has some weeks of data; and save a screenshot of Squarespace's Analytics → Traffic → Sources for the past year. Together they are the "before" to compare against
-- [ ] Cloudflare → SSL/TLS → Edge Certificates shows an **active** certificate covering `boldermade.ca` and `*.boldermade.ca`
-- [ ] The live site's build, analytics included, passes the browser tests ([VALIDATION.md](VALIDATION.md) §1). GitHub builds only staging until `DEPLOY_TARGET` changes, so nothing else tests it before the first live publish
-- [ ] From your machine: `npm run deploy`. With the production route still commented out, this creates the `boldermade` Worker with no address
-- [ ] Set its secrets: `npx wrangler secret put <NAME> --env=""` for each row in [Secrets](#secrets)
-- [ ] Stripe, live mode: add the webhook endpoint `https://www.boldermade.ca/api/webhook` (events `checkout.session.completed` and `checkout.session.async_payment_succeeded`) and set its signing secret
-- [ ] Stripe, live mode → Settings → Payment methods: cards, wallets and (if she wants it, as on Squarespace) Klarna **on** (it is, 29 Nov) — Stripe confirms it at checkout like a card ([Stripe](https://docs.stripe.com/payments/klarna)); anything that settles days later, such as pre-authorised debit, **off**: the site does not hold a one-off piece while such a payment settles, so it could be sold twice. (If one is ever on, the webhook still records the sale when the money arrives.)
-- [ ] Cloudflare → Rules → Redirect Rules: hostname equals `boldermade.ca` → `https://www.boldermade.ca` + the path, 301, preserve query string. It does nothing until the bare domain is proxied
-- [ ] Merge the pull request that uncomments the production `[[routes]]` block. While `DEPLOY_TARGET` is unset this only redeploys staging
+*The switch.*
 
-*The switch — about two minutes.*
+- [x] **⚠** `npm run sync` could not be run. By that morning Squarespace's site plan had lapsed and every address answered "Website Expired", so there was nothing to read. The repository had matched Squarespace exactly at the last dry run, 1 Dec 00:30 UTC
+- [x] `DEPLOY_TARGET` set to `production`
+- [x] **⚠** The production run (59) built, passed its tests and uploaded the site, then failed attaching the address: *"Hostname 'www.boldermade.ca' already has externally managed DNS records … Delete them first [code: 100117]"*. The plan said the deploy would replace Squarespace's `CNAME` by itself. It did not. Fern deleted the `www` `CNAME`, added `www.boldermade.ca` as a custom domain on the Worker in the dashboard (domain `boldermade.ca`, subdomain `www`), and re-ran the job, which passed
+- [x] **⚠** Setting Squarespace stock to 0 was not needed: an expired site cannot sell
 
-- [ ] `npm run sync`. If it reports differences, `npm run sync -- --write`, commit, and let that publish to staging first. **This is the last moment the script works**: once `www` moves, the Squarespace shop it reads from is no longer at that address. From here Samantha changes nothing on Squarespace
-- [ ] Set the repository variable `DEPLOY_TARGET` to `production`
-- [ ] Actions → Publish → **Run workflow** on `main`. The deploy attaches `www.boldermade.ca` to the Worker and replaces the Squarespace `CNAME` in the same step. **Do not delete the `www` record by hand first** — that is what would cause an outage
-- [ ] Immediately, on Squarespace: set the stock of each one-off piece still for sale to 0. For up to five minutes (the old record's lifetime; allow an hour) some visitors still reach Squarespace, and this stops the same ring being sold twice
+*Then.*
 
-*Then, without hurry.*
-
-- [x] ~~Switch off the staging editor~~ Dropped on 2 December: staging keeps its editor, which saves to the `staging` branch and cannot reach the shop ([Staging](#staging)). Its three `KEYSTATIC_*` secrets stay
-- [ ] Samantha: her bookmark becomes `www.boldermade.ca/keystatic`, she signs in there once, and nothing more is changed on Squarespace
-
-- [ ] The bare domain: edit **one** of the four `A` records on `@` to `192.0.2.1`, proxied (orange cloud); then delete the other three and the `HTTPS` record on `@`. Until you do, `boldermade.ca` still goes to Squarespace, which forwards to `www` — the new site — so nothing is broken in the meantime
-- [ ] `npm run verify:redirects -- https://www.boldermade.ca`
-- [ ] Buy the cheapest piece with a real card; within a few minutes its page should say Sold on its own (the first real test of the stock commit); refund it in Stripe; ask Claude to put the stock back
-- [ ] Submit the custom-request form; confirm the email arrives
-- [ ] Search Console: submit `https://www.boldermade.ca/sitemap-index.xml`
-- [ ] A day later: take the Squarespace site private. **Do not cancel the domain** — it is registered there; only the website plan goes, and not yet
-
-After the switch `main` publishes to production. Staging is published from
-the `staging` branch ([Staging](#staging)).
+- [x] ~~Switch off the staging editor~~ Dropped: staging keeps its editor, which saves to the `staging` branch and cannot reach the shop ([Staging](#staging))
+- [ ] ☐ **open** Samantha: her bookmark becomes `www.boldermade.ca/keystatic`, and she signs in there once
+- [x] The bare domain: one `A` record on `@` set to `192.0.2.1` and proxied, the rest and the `HTTPS` record deleted. As reported by Fern; a cloud session's network cannot reach the bare domain to check
+- [x] `npm run verify:redirects -- https://www.boldermade.ca`: all 15 old Squarespace addresses, one 301 each to a 200 (13:39 UTC)
+- [ ] ☐ **open** Buy the cheapest piece with a real card (opal shark sz 10, with Local pick-up); within a few minutes its page should say Sold on its own. This is the first real test of the live webhook, the order email and the stock commit. Refund it in Stripe, set its stock back to 1, and clear its flag: `npx wrangler kv key list --binding SOLD --env="" --remote`, then `kv key delete` with the key it lists
+- [x] The custom-request form submitted and its email received (as reported by Fern)
+- [x] Search Console: `https://www.boldermade.ca/sitemap-index.xml` submitted (as reported by Fern)
+- [x] ~~Take the Squarespace site private~~ Moot: it expired by itself
 
 **After**
 
-- [ ] Watch Search Console coverage and 404s daily for two weeks
-- [ ] Keep Squarespace paid for one more cycle as the rollback
-- [ ] Export Squarespace orders for her records before cancelling — never into this repository
+- [ ] ☐ **open** Watch Search Console coverage and 404s daily until 16 December
+- [x] ~~Keep Squarespace paid for one more cycle as the rollback~~ Moot: the site plan lapsed on the day. There is no way back to Squarespace ([Rollback](#rollback))
+- [ ] ☐ **open** Check Squarespace → Domains: `boldermade.ca` is **registered there**, separately from the site plan that lapsed. It renews on 31 October 2027 ([ACCOUNTS.md](ACCOUNTS.md)); auto-renew must be on with a working card, or the shop and its email stop with it. Moving the registration to Cloudflare Registrar would end the dependence
+- [ ] ☐ **open** Export Squarespace's orders for Samantha's records, if the expired site still allows it — never into this repository
+- [ ] ☐ **open** Spam protection on the forms (Cloudflare Turnstile): the code is in place and off; it needs a widget, `PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Until then: a rate limit, a honeypot and a same-site rule
+
+### What the day taught
+
+For the next time a site is moved onto a Worker's custom domain, or this one
+is moved again.
+
+1. **Wrangler does not replace an existing DNS record for a custom domain.**
+   Wrangler 4.169 does send "override the existing record" when it is not run
+   interactively; Cloudflare's API refused all the same (`100117`). Delete the
+   old record first, then deploy or add the domain in the dashboard. In the
+   dashboard the domain and the subdomain are two fields: typing
+   `www.boldermade.ca` into the first finds nothing.
+2. **Test the production configuration before it is the only one.** Two
+   things were wrong only in a production build, which GitHub never built
+   before the switch: the analytics scripts failing every page test (found 29
+   Nov by building it by hand), and, with the production route in
+   `wrangler.toml`, `wrangler dev` reporting every request as `www`, which
+   broke the editor's sign-in test (found on the day; `--infer-origin-from-routes=false`).
+   Pull requests into `main` are now built and tested as the live shop.
+3. **A commit straight to `main` is a deploy.** The route commit skipped a
+   pull request and its check, so its failure was a red run on `main` during
+   the switch.
+4. **Know when the old site's plan ends.** Squarespace expired the morning of
+   the switch. That removed the sync, the overlap in which both sites answer,
+   and the rollback, all at once. Nothing was lost only because the repository
+   already matched.
+5. **The domain's registration is not the website.** It is still at
+   Squarespace and still has to be renewed.
 
 ### Rollback
 
