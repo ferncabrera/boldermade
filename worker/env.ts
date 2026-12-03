@@ -31,6 +31,9 @@ export interface Env {
   ORDER_NOTIFY_EMAIL?: string;
   MAIL_FROM?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** A Cloudflare API token that can only read the account's analytics, and the account it reads. For the editor's numbers. */
+  CLOUDFLARE_ANALYTICS_TOKEN?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
   /** A Google service account's key file, as JSON: view-only access to Analytics and Search Console, for the editor's numbers. */
   GOOGLE_SERVICE_ACCOUNT?: string;
   /** The editor's sign-in: a GitHub App, and a key for its session cookie. */

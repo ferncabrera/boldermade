@@ -113,6 +113,21 @@ export interface Unread {
   detail?: string;
 }
 
+/** From Cloudflare Web Analytics, over the last 30 days: the shop only. Sampled, so small numbers come in tens. */
+export type Visitors =
+  | { connected: false }
+  | Unread
+  | {
+      connected: true;
+      visits: number;
+      pageViews: number;
+      pages: { path: string; views: number }[];
+      /** The site a visit arrived from. Empty: typed in, a bookmark, or an app that does not say. */
+      sources: { from: string; visits: number }[];
+      /** Two-letter country codes. */
+      countries: { country: string; visits: number }[];
+    };
+
 /** From Google Analytics, over the last 30 days. Counts of times, not of people, after the first two. */
 export type Funnel =
   | { connected: false }
@@ -151,6 +166,7 @@ export interface Overview {
   at: number; // seconds
   shelf: Shelf;
   payments: Payments;
+  visitors: Visitors;
   funnel: Funnel;
   search: Search;
 }

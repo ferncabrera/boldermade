@@ -241,6 +241,7 @@ npx wrangler secret put <NAME> --env=""          # production
 | `RESEND_API_KEY` | ✓ | ✓ | Resend → API keys |
 | `ORDER_NOTIFY_EMAIL` | your address | Samantha's | — |
 | `TURNSTILE_SECRET_KEY` | optional | recommended | Cloudflare → Turnstile |
+| `CLOUDFLARE_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | optional | optional | an API token with *Account Analytics: Read* and nothing else, and the account's ID — [the Numbers & links page](#the-numbers--links-page) |
 | `GOOGLE_SERVICE_ACCOUNT` | optional | optional | the key file of the Google service account, whole — [the Numbers & links page](#the-numbers--links-page) |
 | `KEYSTATIC_GITHUB_CLIENT_ID` | ✓ | same value | the editor's GitHub App — [below](#how-the-shop-is-edited) |
 | `KEYSTATIC_GITHUB_CLIENT_SECRET` | ✓ | same value | the same app |
@@ -471,7 +472,12 @@ site", every console the site depends on (`src/lib/admin-links.ts`).
   there is no sign-in, and `DEV_NO_SIGN_IN`, set only by the dev server, skips
   the question.
 - **On staging** the numbers are Stripe's sandbox, and the page says so.
-- **Visitors and searches** come from Google (`worker/google.ts`), read as a
+- **Visitors** come from Cloudflare Web Analytics (`worker/cloudflare.ts`),
+  through its GraphQL API, with a token that can only read analytics. Only
+  `www.boldermade.ca` is asked about, without the editor's pages. Cloudflare
+  samples one page view in ten at this size, so small numbers come in tens.
+  The query was run against the real account on 2 December.
+- **The buying steps and searches** come from Google (`worker/google.ts`), read as a
   service account: `boldermade-dashboard@boldermade.iam.gserviceaccount.com`,
   in the Google Cloud project `boldermade`, with the Analytics Data and Search
   Console APIs enabled. It is a Viewer on the Analytics property (`566244654`)
@@ -482,8 +488,7 @@ site", every console the site depends on (`src/lib/admin-links.ts`).
   refuses, the page says which report is missing, and Google's own reason is in
   the raw answer (the last developer link) and in the Worker's logs.
 - Cloudflare's links use its `?to=/:account/…` form, so no account number is in
-  the repository. Cloudflare's own visitor numbers are not shown yet: they need
-  an API token.
+  the repository.
 
 ### Samantha's process
 

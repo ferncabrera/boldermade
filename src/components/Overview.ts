@@ -12,7 +12,7 @@
  */
 import { createElement as h, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { DEVELOPER_LINKS, SHOP_LINKS, type LinkGroup } from '../lib/admin-links.ts';
-import { compared, type Funnel, type Overview, type Period, type Search } from '../lib/shop-summary.ts';
+import { compared, type Funnel, type Overview, type Period, type Search, type Visitors } from '../lib/shop-summary.ts';
 
 const money = (cents: number) =>
   new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
@@ -94,9 +94,50 @@ function Links(props: { groups: LinkGroup[] }): ReactElement {
   );
 }
 
+const countryName = (code: string) => {
+  try {
+    return new Intl.DisplayNames(['en-CA'], { type: 'region' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
+
+/** Cloudflare Web Analytics: who came, to which pages, from where. Nothing at all when it is not connected. */
+function Visits(props: { visitors: Visitors }): ReactElement | null {
+  const { visitors } = props;
+  if (!visitors.connected) return null;
+  if ('error' in visitors) return h('p', { className: 'ov-note' }, `Visitor numbers are missing: ${visitors.error}`);
+  const list = (title: string, rows: string[]) =>
+    h(
+      'div',
+      null,
+      h('h3', null, title),
+      rows.length ? h('ul', { className: 'ov-list' }, rows.map((row) => h('li', { key: row }, row))) : h('p', { className: 'ov-quiet' }, 'Nothing yet.')
+    );
+  return h(
+    'section',
+    { className: 'ov-part' },
+    h('h3', null, 'Visitors, last 30 days'),
+    h(
+      'div',
+      { className: 'ov-steps' },
+      h(Tile, { title: 'Visits', figure: whole(visitors.visits) }),
+      h(Tile, { title: 'Pages looked at', figure: whole(visitors.pageViews) })
+    ),
+    h(
+      'div',
+      { className: 'ov-groups' },
+      list('Most looked at', visitors.pages.map((p) => `${p.path} · ${whole(p.views)}`)),
+      list('Where visits came from', visitors.sources.map((s) => `${s.from || 'Typed in, a bookmark, or an app'} · ${whole(s.visits)}`)),
+      list('Countries', visitors.countries.map((c) => `${countryName(c.country)} · ${whole(c.visits)}`))
+    ),
+    h('p', { className: 'ov-quiet' }, 'From Cloudflare, which counts everyone and sets no cookie. It counts a sample, so small numbers are rounded to tens.')
+  );
+}
+
 /** Google Analytics: from arriving to buying. Nothing at all when it is not connected. */
-function Journey(props: { funnel: Funnel }): ReactElement | null {
-  const { funnel } = props;
+function Journey(props: { funnel: Funnel; withVisitors: boolean }): ReactElement | null {
+  const { funnel, withVisitors } = props;
   if (!funnel.connected) return null;
   if ('error' in funnel) return h('p', { className: 'ov-note' }, `Visitor numbers are missing: ${funnel.error}`);
   return h(
@@ -106,7 +147,9 @@ function Journey(props: { funnel: Funnel }): ReactElement | null {
     h(
       'div',
       { className: 'ov-steps' },
-      h(Tile, { title: 'Visitors', figure: whole(funnel.visitors) }, h('p', { className: 'ov-quiet' }, `in ${count(funnel.visits, 'visit')}`)),
+      withVisitors
+        ? h(Tile, { title: 'Visitors', figure: whole(funnel.visitors) }, h('p', { className: 'ov-quiet' }, `in ${count(funnel.visits, 'visit')}`))
+        : null,
       h(Tile, { title: 'Looked at a piece', figure: whole(funnel.viewed) }, h('p', { className: 'ov-quiet' }, 'times')),
       h(Tile, { title: 'Added to a cart', figure: whole(funnel.carted) }, h('p', { className: 'ov-quiet' }, 'times')),
       h(Tile, { title: 'Went to pay', figure: whole(funnel.checkouts) }, h('p', { className: 'ov-quiet' }, 'times')),
@@ -115,7 +158,7 @@ function Journey(props: { funnel: Funnel }): ReactElement | null {
     h(
       'p',
       { className: 'ov-quiet' },
-      'From Google Analytics. Visitors in Europe, the UK and Quebec are only roughly counted, because no cookie is set for them. The sales above are the exact record.'
+      'From Google Analytics, which counts visitors in Europe, the UK and Quebec only roughly, because no cookie is set for them. The sales above are the exact record.'
     )
   );
 }
@@ -162,7 +205,7 @@ function Figures(props: { numbers: Numbers }): ReactElement {
     return h('p', { className: 'ov-note' }, `The numbers are not available just now: ${numbers.why} The links below still work.`);
   }
 
-  const { shelf, payments, funnel, search, at } = numbers.overview;
+  const { shelf, payments, visitors, funnel, search, at } = numbers.overview;
   const tiles: ReactElement[] = [];
   let note: ReactElement | null = null;
   let orders: ReactElement | null = null;
@@ -222,8 +265,9 @@ function Figures(props: { numbers: Numbers }): ReactElement {
     note,
     h('div', { className: 'ov-tiles' }, tiles),
     orders,
-    // An older deployment of the site answers without these two.
-    funnel ? h(Journey, { funnel }) : null,
+    // An older deployment of the site answers without these three.
+    visitors ? h(Visits, { visitors }) : null,
+    funnel ? h(Journey, { funnel, withVisitors: !(visitors?.connected && 'visits' in visitors) }) : null,
     search ? h(Found, { search }) : null,
     h('p', { className: 'ov-quiet' }, `As of ${time(at)} today, Toronto time. Reload the page for the latest.`)
   );
