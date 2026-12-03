@@ -70,7 +70,8 @@ box.
    one-off, or `unlimited` if you can make it again.
 6. Write the **Description**. **Save**.
 7. **See how it will look.** Press the **Preview** button at the top of the
-   piece (the square with an arrow, beside the bin). It opens the piece's page
+   piece (the square with an arrow, just left of **Save**). It opens, in a new
+   tab, the piece's page
    exactly as customers will see it, with a strip across the top saying it is
    a draft. Only you can open it.
 8. When you're happy: **Status** → *Published* → **Save**.
