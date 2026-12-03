@@ -241,6 +241,8 @@ npx wrangler secret put <NAME> --env=""          # production
 | `RESEND_API_KEY` | ✓ | ✓ | Resend → API keys |
 | `ORDER_NOTIFY_EMAIL` | your address | Samantha's | — |
 | `TURNSTILE_SECRET_KEY` | optional | recommended | Cloudflare → Turnstile |
+| `CLOUDFLARE_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | optional | optional | an API token with *Account Analytics: Read* and nothing else, and the account's ID — [the Numbers & links page](#the-numbers--links-page) |
+| `GOOGLE_SERVICE_ACCOUNT` | optional | optional | the key file of the Google service account, whole — [the Numbers & links page](#the-numbers--links-page) |
 | `KEYSTATIC_GITHUB_CLIENT_ID` | ✓ | same value | the editor's GitHub App — [below](#how-the-shop-is-edited) |
 | `KEYSTATIC_GITHUB_CLIENT_SECRET` | ✓ | same value | the same app |
 | `KEYSTATIC_SECRET` | any long random text | a different one | `openssl rand -hex 32` |
@@ -449,6 +451,44 @@ is not a number) before Save.
 - The shop's content is `main`, and only the shop's editor saves to it.
   Staging has the same editor on its own branch, for trying things
   ([Staging](#staging)).
+
+### The Numbers & links page
+
+The first entry in the editor's menu is not content. It shows the shop's
+numbers and two sets of links: Samantha's, and under "For Fern: running the
+site", every console the site depends on (`src/lib/admin-links.ts`).
+
+- **Where it lives.** Keystatic has no way to add a page of one's own, but a
+  field may show anything. So it is a singleton whose one field shows the panel
+  (`src/components/Overview.ts`) and saves nothing; `content/settings/overview.yaml`
+  exists, empty, only so the editor does not call the page unsaved.
+- **The numbers** come from `GET /api/admin/overview` (`worker/admin.ts`):
+  Stripe's payments for the last 60 days added up (`src/lib/shop-summary.ts`),
+  its balance, its last five completed checkouts by piece, and counts from the
+  built catalogue. Totals and piece names only; nothing about a customer.
+- **Who may see them** is who may edit the shop. The Worker takes the GitHub
+  token the editor keeps in its cookie and asks GitHub whether its owner can
+  write to this repository. No cookie: 401. Cannot write: 403. In `npm run dev`
+  there is no sign-in, and `DEV_NO_SIGN_IN`, set only by the dev server, skips
+  the question.
+- **On staging** the numbers are Stripe's sandbox, and the page says so.
+- **Visitors** come from Cloudflare Web Analytics (`worker/cloudflare.ts`),
+  through its GraphQL API, with a token that can only read analytics. Only
+  `www.boldermade.ca` is asked about, without the editor's pages. Cloudflare
+  samples one page view in ten at this size, so small numbers come in tens.
+  The query was run against the real account on 2 December.
+- **The buying steps and searches** come from Google (`worker/google.ts`), read as a
+  service account: `boldermade-dashboard@boldermade.iam.gserviceaccount.com`,
+  in the Google Cloud project `boldermade`, with the Analytics Data and Search
+  Console APIs enabled. It is a Viewer on the Analytics property (`566244654`)
+  and a user of the Search Console property `sc-domain:boldermade.ca`. Its key
+  file is the secret `GOOGLE_SERVICE_ACCOUNT`:
+  `cat key.json | npx wrangler secret put GOOGLE_SERVICE_ACCOUNT --env staging`
+  (and `--env=""`). Without it both sections are simply absent. When Google
+  refuses, the page says which report is missing, and Google's own reason is in
+  the raw answer (the last developer link) and in the Worker's logs.
+- Cloudflare's links use its `?to=/:account/…` form, so no account number is in
+  the repository.
 
 ### Samantha's process
 

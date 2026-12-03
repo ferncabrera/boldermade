@@ -9,11 +9,13 @@
  *   POST /api/webhook    Stripe telling us an order was paid
  *   POST /api/contact    the custom-request and message forms
  *   /api/keystatic/*     signing the editor in with GitHub
+ *   GET /api/admin/overview   the shop's numbers, for whoever may edit it
  *   /keystatic/*         the editor's page, whatever address under it is asked for
  *
  * Written against the plain Workers API — no framework — so there is nothing
  * to upgrade here but Stripe's SDK.
  */
+import { overview } from './admin.ts';
 import { checkout } from './checkout.ts';
 import { contact } from './contact.ts';
 import { editorApi, editorPage } from './editor.ts';
@@ -42,6 +44,14 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname.startsWith('/api/keystatic/')) return editorApi(request, env);
     if (pathname.startsWith('/keystatic/')) return editorPage(request, env);
+    if (pathname === '/api/admin/overview') {
+      try {
+        return await overview(request, env);
+      } catch (err) {
+        console.error(`${pathname} failed`, err);
+        return json({ error: 'Something went wrong. Please try again.' }, 500);
+      }
+    }
 
     const route = ROUTES[pathname];
 

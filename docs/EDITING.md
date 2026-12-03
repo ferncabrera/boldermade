@@ -32,6 +32,7 @@ with you once; after that the editor remembers you.
 
 | | |
 |---|---|
+| **Numbers & links** | how the shop is doing this week and month, and a link to every other place you might need |
 | **Pieces** | every ring and pendant: name, photos, price, stock, description |
 | **Collections** | groups of pieces with their own page, like *before the melt sale* |
 | **Shipping rates** | your shipping options, and the places you ship to by quote |
@@ -174,6 +175,11 @@ customer their receipt.
 ---
 
 ## Seeing how the shop is doing
+
+Start in the editor, at **Numbers & links**: sales for the last 7 and 30 days,
+what is on its way to your bank, your latest orders, and how many pieces are
+still for sale. (You can ignore its Save button; there is nothing on that page
+to save.) Below the numbers is a link to each of the places in this table.
 
 Squarespace had one Analytics page. Now each question has its own place:
 
