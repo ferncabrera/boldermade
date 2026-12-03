@@ -57,6 +57,7 @@ MAIL_FROM = "bolder <orders@boldermade.ca>"
 #   RESEND_API_KEY, ORDER_NOTIFY_EMAIL         order and form emails
 #   GITHUB_TOKEN                               lets a sale mark the piece sold on the site
 #   TURNSTILE_SECRET_KEY                       spam check on the forms
+#   GOOGLE_SERVICE_ACCOUNT                     visitor and search numbers in the editor (docs/DEPLOY.md)
 #   KEYSTATIC_GITHUB_CLIENT_ID, KEYSTATIC_GITHUB_CLIENT_SECRET, KEYSTATIC_SECRET
 #                                              the editor's sign-in (docs/DEPLOY.md);
 #                                              without them /keystatic shows a sign-in

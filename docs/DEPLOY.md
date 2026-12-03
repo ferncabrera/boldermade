@@ -241,6 +241,7 @@ npx wrangler secret put <NAME> --env=""          # production
 | `RESEND_API_KEY` | ✓ | ✓ | Resend → API keys |
 | `ORDER_NOTIFY_EMAIL` | your address | Samantha's | — |
 | `TURNSTILE_SECRET_KEY` | optional | recommended | Cloudflare → Turnstile |
+| `GOOGLE_SERVICE_ACCOUNT` | optional | optional | the key file of the Google service account, whole — [the Numbers & links page](#the-numbers--links-page) |
 | `KEYSTATIC_GITHUB_CLIENT_ID` | ✓ | same value | the editor's GitHub App — [below](#how-the-shop-is-edited) |
 | `KEYSTATIC_GITHUB_CLIENT_SECRET` | ✓ | same value | the same app |
 | `KEYSTATIC_SECRET` | any long random text | a different one | `openssl rand -hex 32` |
@@ -470,9 +471,19 @@ site", every console the site depends on (`src/lib/admin-links.ts`).
   there is no sign-in, and `DEV_NO_SIGN_IN`, set only by the dev server, skips
   the question.
 - **On staging** the numbers are Stripe's sandbox, and the page says so.
+- **Visitors and searches** come from Google (`worker/google.ts`), read as a
+  service account: `boldermade-dashboard@boldermade.iam.gserviceaccount.com`,
+  in the Google Cloud project `boldermade`, with the Analytics Data and Search
+  Console APIs enabled. It is a Viewer on the Analytics property (`566244654`)
+  and a user of the Search Console property `sc-domain:boldermade.ca`. Its key
+  file is the secret `GOOGLE_SERVICE_ACCOUNT`:
+  `cat key.json | npx wrangler secret put GOOGLE_SERVICE_ACCOUNT --env staging`
+  (and `--env=""`). Without it both sections are simply absent. When Google
+  refuses, the page says which report is missing, and Google's own reason is in
+  the raw answer (the last developer link) and in the Worker's logs.
 - Cloudflare's links use its `?to=/:account/…` form, so no account number is in
-  the repository. Visitor and search numbers are not shown yet: they need a
-  Cloudflare API token and a Google service account.
+  the repository. Cloudflare's own visitor numbers are not shown yet: they need
+  an API token.
 
 ### Samantha's process
 

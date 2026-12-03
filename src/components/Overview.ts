@@ -12,7 +12,7 @@
  */
 import { createElement as h, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { DEVELOPER_LINKS, SHOP_LINKS, type LinkGroup } from '../lib/admin-links.ts';
-import { compared, type Overview, type Period } from '../lib/shop-summary.ts';
+import { compared, type Funnel, type Overview, type Period, type Search } from '../lib/shop-summary.ts';
 
 const money = (cents: number) =>
   new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
@@ -20,7 +20,10 @@ const day = (seconds: number) =>
   new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', timeZone: 'America/Toronto' }).format(seconds * 1000);
 const time = (seconds: number) =>
   new Intl.DateTimeFormat('en-CA', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' }).format(seconds * 1000);
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-CA')} ${n === 1 ? one : many}`;
+const whole = (n: number) => n.toLocaleString('en-CA');
+const dayOf = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 
 /* Keystatic's own font and colours, through the variables its interface sets,
    so the panel follows the editor into dark mode. The fallbacks are for the
@@ -36,6 +39,8 @@ const CSS = `
 .ov p { margin: 0; }
 .ov-quiet { color: var(--ov-quiet); font-size: 13px; }
 .ov-tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.ov-steps { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.ov-part { display: grid; gap: 10px; margin-top: 8px; }
 .ov-tile { border: 1px solid var(--ov-line); border-radius: 8px; padding: 14px 16px; }
 .ov-figure { font-size: 26px; font-weight: 600; line-height: 1.2; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
 .ov-note { border-left: 3px solid var(--ov-line); padding: 6px 12px; font-size: 13px; }
@@ -89,6 +94,65 @@ function Links(props: { groups: LinkGroup[] }): ReactElement {
   );
 }
 
+/** Google Analytics: from arriving to buying. Nothing at all when it is not connected. */
+function Journey(props: { funnel: Funnel }): ReactElement | null {
+  const { funnel } = props;
+  if (!funnel.connected) return null;
+  if ('error' in funnel) return h('p', { className: 'ov-note' }, `Visitor numbers are missing: ${funnel.error}`);
+  return h(
+    'section',
+    { className: 'ov-part' },
+    h('h3', null, 'From looking to buying, last 30 days'),
+    h(
+      'div',
+      { className: 'ov-steps' },
+      h(Tile, { title: 'Visitors', figure: whole(funnel.visitors) }, h('p', { className: 'ov-quiet' }, `in ${count(funnel.visits, 'visit')}`)),
+      h(Tile, { title: 'Looked at a piece', figure: whole(funnel.viewed) }, h('p', { className: 'ov-quiet' }, 'times')),
+      h(Tile, { title: 'Added to a cart', figure: whole(funnel.carted) }, h('p', { className: 'ov-quiet' }, 'times')),
+      h(Tile, { title: 'Went to pay', figure: whole(funnel.checkouts) }, h('p', { className: 'ov-quiet' }, 'times')),
+      h(Tile, { title: 'Bought', figure: whole(funnel.purchases) }, h('p', { className: 'ov-quiet' }, funnel.purchases === 1 ? 'order' : 'orders'))
+    ),
+    h(
+      'p',
+      { className: 'ov-quiet' },
+      'From Google Analytics. Visitors in Europe, the UK and Quebec are only roughly counted, because no cookie is set for them. The sales above are the exact record.'
+    )
+  );
+}
+
+/** Search Console: how the shop is found on Google. Nothing at all when it is not connected. */
+function Found(props: { search: Search }): ReactElement | null {
+  const { search } = props;
+  if (!search.connected) return null;
+  if ('error' in search) return h('p', { className: 'ov-note' }, `Search numbers are missing: ${search.error}`);
+  return h(
+    'section',
+    { className: 'ov-part' },
+    h('h3', null, `On Google, ${dayOf(search.from)} to ${dayOf(search.to)}`),
+    h(
+      'div',
+      { className: 'ov-steps' },
+      h(Tile, { title: 'Shown in results', figure: whole(search.shown) }, h('p', { className: 'ov-quiet' }, 'times')),
+      h(Tile, { title: 'Clicked', figure: whole(search.clicks) }, h('p', { className: 'ov-quiet' }, 'times')),
+      h(
+        Tile,
+        { title: 'Usual place', figure: search.position === null ? 'n/a' : String(search.position) },
+        h('p', { className: 'ov-quiet' }, '1 is the top of the page')
+      )
+    ),
+    search.queries.length
+      ? h(
+          'ul',
+          { className: 'ov-list' },
+          search.queries.map((q) =>
+            h('li', { key: q.query }, `“${q.query}” · shown ${whole(q.shown)} · clicked ${whole(q.clicks)}`)
+          )
+        )
+      : h('p', { className: 'ov-quiet' }, 'No searches recorded in these days yet.'),
+    h('p', { className: 'ov-quiet' }, 'From Google Search Console, which runs about two days behind.')
+  );
+}
+
 type Numbers = { state: 'loading' } | { state: 'unavailable'; why: string } | { state: 'ready'; overview: Overview };
 
 function Figures(props: { numbers: Numbers }): ReactElement {
@@ -98,7 +162,7 @@ function Figures(props: { numbers: Numbers }): ReactElement {
     return h('p', { className: 'ov-note' }, `The numbers are not available just now: ${numbers.why} The links below still work.`);
   }
 
-  const { shelf, payments, at } = numbers.overview;
+  const { shelf, payments, funnel, search, at } = numbers.overview;
   const tiles: ReactElement[] = [];
   let note: ReactElement | null = null;
   let orders: ReactElement | null = null;
@@ -158,6 +222,9 @@ function Figures(props: { numbers: Numbers }): ReactElement {
     note,
     h('div', { className: 'ov-tiles' }, tiles),
     orders,
+    // An older deployment of the site answers without these two.
+    funnel ? h(Journey, { funnel }) : null,
+    search ? h(Found, { search }) : null,
     h('p', { className: 'ov-quiet' }, `As of ${time(at)} today, Toronto time. Reload the page for the latest.`)
   );
 }

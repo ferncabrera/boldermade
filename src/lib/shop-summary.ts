@@ -106,11 +106,53 @@ export type Payments =
       recent: RecentOrder[];
     };
 
+/** A source that is switched on but could not be read. `detail` is the service's own reason, for Fern. */
+export interface Unread {
+  connected: true;
+  error: string;
+  detail?: string;
+}
+
+/** From Google Analytics, over the last 30 days. Counts of times, not of people, after the first two. */
+export type Funnel =
+  | { connected: false }
+  | Unread
+  | {
+      connected: true;
+      visitors: number;
+      visits: number;
+      /** Times a piece's page was looked at. */
+      viewed: number;
+      /** Times a piece was put in a cart. */
+      carted: number;
+      /** Times someone went on to the payment page. */
+      checkouts: number;
+      purchases: number;
+    };
+
+/** From Search Console, over 28 days ending two days ago. */
+export type Search =
+  | { connected: false }
+  | Unread
+  | {
+      connected: true;
+      from: string; // YYYY-MM-DD
+      to: string;
+      clicks: number;
+      /** Times the shop appeared in someone's results. */
+      shown: number;
+      /** Average place in the results, 1 being the top. Null when it never appeared. */
+      position: number | null;
+      queries: { query: string; clicks: number; shown: number }[];
+    };
+
 /** What GET /api/admin/overview answers. */
 export interface Overview {
   at: number; // seconds
   shelf: Shelf;
   payments: Payments;
+  funnel: Funnel;
+  search: Search;
 }
 
 /** How this period's sales compare with the one before, in words. Empty when there is nothing to compare. */

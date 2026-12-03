@@ -31,6 +31,8 @@ export interface Env {
   ORDER_NOTIFY_EMAIL?: string;
   MAIL_FROM?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** A Google service account's key file, as JSON: view-only access to Analytics and Search Console, for the editor's numbers. */
+  GOOGLE_SERVICE_ACCOUNT?: string;
   /** The editor's sign-in: a GitHub App, and a key for its session cookie. */
   KEYSTATIC_GITHUB_CLIENT_ID?: string;
   KEYSTATIC_GITHUB_CLIENT_SECRET?: string;

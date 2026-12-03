@@ -16,6 +16,7 @@ import catalog from '../src/generated/catalog.json';
 import { REPOSITORY } from '../src/lib/repository.ts';
 import { SALES_WINDOW, salesSummary, shelf, type Charge, type Overview, type Payments } from '../src/lib/shop-summary.ts';
 import type { Env } from './env.ts';
+import { googleReports } from './google.ts';
 import { json } from './http.ts';
 
 type Fetch = typeof fetch;
@@ -116,10 +117,15 @@ export async function overview(request: Request, env: Env): Promise<Response> {
   }
 
   const now = Math.floor(Date.now() / 1000);
+  const [paid, google] = await Promise.all([
+    payments(env.STRIPE_SECRET_KEY, now),
+    googleReports(env.GOOGLE_SERVICE_ACCOUNT, now),
+  ]);
   const body: Overview = {
     at: now,
     shelf: shelf(catalog as { variants: { stock: number | null }[] }[]),
-    payments: await payments(env.STRIPE_SECRET_KEY, now),
+    payments: paid,
+    ...google,
   };
   return json(body);
 }
