@@ -12,6 +12,7 @@
 export interface KeyValueStore {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete?(key: string): Promise<void>;
 }
 
 export interface RateLimiter {
@@ -21,7 +22,12 @@ export interface RateLimiter {
 export interface Env {
   /** The built site. Only used for requests the Worker does not handle itself. */
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** Pieces sold since the site was last built, keyed "<slug>:<size>". */
+  /**
+   * Pieces sold since the site was last built, keyed "<slug>:<size>"; and,
+   * under keys starting "~", what the Worker must remember between requests:
+   * Stripe events already handled, and whether Fern has been told that
+   * publishing has stopped (worker/watch.ts).
+   */
   SOLD?: KeyValueStore;
   CONTACT_LIMITER?: RateLimiter;
 
@@ -30,6 +36,8 @@ export interface Env {
   RESEND_API_KEY?: string;
   ORDER_NOTIFY_EMAIL?: string;
   MAIL_FROM?: string;
+  /** Who is emailed when saves stay unpublished (worker/watch.ts): Fern. The live shop only. */
+  ALERT_EMAIL?: string;
   TURNSTILE_SECRET_KEY?: string;
   /** A Cloudflare API token that can only read the account's analytics, and the account it reads. For the editor's numbers. */
   CLOUDFLARE_ANALYTICS_TOKEN?: string;
