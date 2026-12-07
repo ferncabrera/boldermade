@@ -55,7 +55,9 @@ stops you ("must be at least 2000") — that would have been $2.85.
 
 **Put something on sale.** Same row: **Sale price (cents)**, lower than the
 price. The shop shows the old price crossed out. To end the sale, empty that
-box.
+box. A **collection** (like *before the melt sale*) is only a page that groups
+pieces; it doesn't change any price. Deleting it takes away the page, not the
+sale prices — empty those first.
 
 **Add a new piece.** **Pieces** → **Add**.
 
@@ -123,18 +125,27 @@ one, drag to reorder.
 
 ### After you press Save
 
-Give it three minutes, then refresh the site.
+A small note appears in the bottom corner of the editor: **"Publishing your
+latest save…"**. About three minutes later it says **"✓ Your latest save is on
+the shop"**, and the site shows your change.
 
-If it still hasn't changed, **check your email**. Before anything goes live the
-site checks every price, stock count and shipping rate. If something is off —
-a sale price higher than the price, say — it refuses, **the shop stays exactly
-as it was**, and GitHub emails you a message titled something like *"Run
-failed: Publish"*. It reads like gibberish; that's fine. Either go back to the
-editor and fix what you last changed, or forward the email to Fern, or ask
-Claude *"why didn't my last change publish?"*
+Before anything goes live the site checks every price, stock count and
+shipping rate. If something is off — a sale price higher than the price, say —
+it refuses, and **the shop stays exactly as it was**. The note turns red —
+**"Your latest save isn't on the shop"** — and lists what to fix, each with a
+link to the piece or page it's about. Fix it and save again; three minutes
+later it's live. Or ask Claude *"why didn't my last change publish?"*
 
-Until it's fixed, nothing else you save will appear either — so don't leave
-it.
+Until a red note is fixed, nothing else you save will appear either — so
+don't leave it.
+
+If the note is yellow and says it's **not anything you did**, it's a technical
+problem on Fern's side. The shop is fine, Fern is emailed about it
+automatically, and your saves go live once it's sorted.
+
+**Hide** makes the note small; tap it to open it again. GitHub may also email
+you *"Run failed: Publish"* — it reads like gibberish, and the note in the
+editor already says what it means.
 
 ---
 
@@ -212,6 +223,6 @@ switched off and the privacy page follows.
 ## If something looks wrong
 
 1. Wait five minutes and refresh.
-2. Check your email for a message from GitHub (see *After you press Save*).
+2. Look at the note in the bottom corner of the editor (see *After you press Save*).
 3. Ask Claude: "did my last change publish?"
 4. Tell Fern what you were doing.
