@@ -53,10 +53,18 @@ GITHUB_REPO = "ferncabrera/boldermade"
 GITHUB_BRANCH = "main"
 MAIL_FROM = "bolder <orders@boldermade.ca>"
 
+# Every ten minutes the live shop checks that it is showing the newest save on
+# `main`, and emails Fern when saves have waited half an hour, whatever stopped
+# them: the content, a test, the deploy, or GitHub itself (worker/watch.ts).
+[triggers]
+crons = ["*/10 * * * *"]
+
 # Secrets — set with `wrangler secret put <NAME>`, never committed:
 #   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET   checkout and the paid-order webhook
 #   RESEND_API_KEY, ORDER_NOTIFY_EMAIL         order and form emails
 #   GITHUB_TOKEN                               lets a sale mark the piece sold on the site
+#   ALERT_EMAIL                                Fern's address: emailed when saves stay
+#                                              unpublished (worker/watch.ts). Live shop only
 #   TURNSTILE_SECRET_KEY                       spam check on the forms
 #   GOOGLE_SERVICE_ACCOUNT                     search and buying numbers in the editor (docs/DEPLOY.md)
 #   CLOUDFLARE_ANALYTICS_TOKEN, CLOUDFLARE_ACCOUNT_ID
@@ -117,3 +125,8 @@ namespace_id = "1002"
 GITHUB_REPO = ""
 GITHUB_BRANCH = ""
 MAIL_FROM = "bolder staging <orders@boldermade.ca>"
+
+# Staging is not watched: it has no GITHUB_TOKEN, and its saves are practice.
+# (Without this line it would inherit the live shop's schedule.)
+[env.staging.triggers]
+crons = []

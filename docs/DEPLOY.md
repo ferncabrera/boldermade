@@ -54,8 +54,11 @@ runs the workflow:
 6. preflight
 7. deploy
 
-If any step fails, nothing is deployed and that site stays as it was. GitHub
-emails whoever pushed. Pull requests run steps 1–6 and never deploy. A pull
+If any step fails, nothing is deployed and that site stays as it was. The
+editor says so, and why; on the live shop you are emailed if saves wait half an
+hour, whatever stopped them ([When a save does not
+publish](#when-a-save-does-not-publish)). GitHub also emails whoever pushed.
+Pull requests run steps 1–6 and never deploy. A pull
 request is built the way the branch it targets will be, so one into `main` is
 tested as the live shop, analytics included.
 
@@ -102,6 +105,7 @@ live shop is built from `main`, by the same workflow, with the same checks.
 | Payments | Stripe, live | the Stripe sandbox: test cards, no money |
 | Sold-out flags | its own store (KV) | its own store |
 | A sale marks the piece sold in the repository | yes, on `main` | never: it has no `GITHUB_TOKEN` and no `GITHUB_REPO` |
+| Saves that stay unpublished email Fern | yes, after half an hour | no |
 | Order and form emails | to Samantha | to you, from "bolder staging" |
 | Analytics, search engines | on | none; and it sits behind Cloudflare Access |
 
@@ -259,8 +263,9 @@ touched it.
 - Create a **fine-grained personal access token**: only this repository,
   permission *Contents: Read and write*, nothing else.
 - Fine-grained tokens expire (a year at most). When it lapses nothing breaks:
-  the KV flag still blocks a second sale, and the order email tells Samantha to
-  set the stock to 0 herself. Put the renewal in your calendar anyway.
+  the KV flag still blocks a second sale, the order email tells Samantha to
+  set the stock to 0 herself, and the Worker emails you once a day that GitHub
+  refused it (`worker/watch.ts`). Put the renewal in your calendar anyway.
 - Staging must not have it. As a second guard, the staging Worker has no
   `GITHUB_REPO` variable, and the webhook does nothing without one.
 - If `main` is ever protected, allow this token's account to push, or the
@@ -273,7 +278,12 @@ npx wrangler kv key list --binding SOLD --env="" --remote
 npx wrangler kv key delete "<slug>:<size>" --binding SOLD --env="" --remote
 ```
 
-Flags set after a successful stock commit expire by themselves after a day.
+A flag set after a successful stock commit names that commit. Checkout stops
+minding it once the live shop is built from that commit or a newer one — after
+the publish, however long that takes (`src/lib/sold-flag.ts`) — and KV forgets
+it after 90 days. A flag with no commit (the commit failed, or staging, which
+never commits) holds until it is cleared as above. Until 7 December a flag was
+dropped a day after its commit, which a blocked publish would have outlived.
 
 ---
 
@@ -524,8 +534,8 @@ shop shows it, for drafts too.
 **For the shop: one editor, one branch** (decided 29 November). She edits at
 `www.boldermade.ca/keystatic`; every Save is a commit to `main`, checked and
 live in about three minutes, as on Squarespace. A new piece stays on *Draft*
-until she publishes it. A save that fails the checks deploys nothing and emails
-her. Bulk changes and undoing go through Claude, on a branch and a pull
+until she publishes it. A save that fails the checks deploys nothing, and the
+editor tells her why. Bulk changes and undoing go through Claude, on a branch and a pull
 request. She never creates a branch.
 
 **Staging is for trying things, hers included** (decided 2 December; the first
@@ -569,7 +579,7 @@ Apps → New GitHub App).
 | Enable Device Flow, Setup URL, Redirect on update | off / blank |
 | Webhook → Active | **off** (the Webhook URL and Secret fields then do not matter) |
 | Subscribe to events | nothing |
-| Repository permissions | **Contents: Read and write**, **Pull requests: Read-only**, Metadata: Read-only (set for you). Nothing else |
+| Repository permissions | **Contents: Read and write**, **Pull requests: Read-only**, **Checks: Read-only** (the editor's publish bar reads why a publish failed), Metadata: Read-only (set for you). Nothing else |
 | Where can this GitHub App be installed? | **Any account** |
 
 "Any account" is deliberate. Since June 2025 a private app owned by a personal
@@ -652,10 +662,11 @@ other end; §7 is that test.
 1. A commit on `main`, authored by her GitHub account.
 2. The publish workflow: about three minutes to appear.
 3. If a check fails — a sale price above the price, say — nothing is deployed
-   and the shop stays exactly as it was. GitHub emails *her* that the run
-   failed, in its own words, which will mean nothing to her; EDITING.md tells
-   her to forward it to you or ask Claude. Until the content is fixed, later
-   saves do not publish either, because every run checks all of it.
+   and the shop stays exactly as it was. The editor's publish bar tells her
+   what to fix, in her words, with a link to each piece (below). GitHub also
+   emails her that the run failed, in its own words; EDITING.md tells her she
+   can ignore that. Until the content is fixed, later saves do not publish
+   either, because every run checks all of it.
 
 Things to know:
 
@@ -683,6 +694,58 @@ Things to know:
   *Status* on Draft until she is ready; for a page there is no draft.
 - **Signing out** is "Log out" in the editor's menu. GitHub's sign-in token
   lasts eight hours and the editor renews it by itself for up to six months.
+
+### When a save does not publish
+
+Whatever the reason, nothing is deployed and the site stays as it was. Three
+things then make sure somebody knows, and that nothing is sold twice meanwhile.
+
+- **The editor says so, and why.** A card in the corner of every editor page
+  (`src/components/PublishBar.ts`) asks `GET /api/admin/publish`
+  (`worker/publish.ts`) every 20–30 seconds while the editor is open and in
+  view. The Worker compares the commit it was built from
+  (`src/generated/build.json`, written by `build:catalog`) with the branch's
+  newest, and reads that commit's publish run with her own GitHub sign-in. For
+  a content problem it lists `build:catalog`'s reasons, which the run keeps as
+  an annotation (`src/lib/annotations.ts`), each piece linked to its page in
+  the editor. For anything else — a failing test, the deploy, GitHub itself —
+  it tells her it is not her doing. *Details for Fern* links the run. While a
+  save is on its way it says *Publishing…*; when everything is live it shows
+  nothing.
+  Reading runs needs the editor's GitHub App to have **Checks: Read-only**
+  (*Setting it up*, step 1). Without it the card can only say that a save is
+  not live yet, and its *For Fern* line says the permission is missing.
+- **You are emailed** when saves on `main` have waited half an hour. The live
+  Worker checks every ten minutes, on a cron (`worker/watch.ts`, `[triggers]`
+  in `wrangler.toml`): one email per stoppage, a reminder each day it lasts, one
+  when it is over; and one a day while GitHub refuses the Worker's
+  `GITHUB_TOKEN`. It runs on Cloudflare, so it fires even when GitHub runs
+  nothing at all — on 7 December a billing problem on the account stopped every
+  job, and nothing said so. It needs your address as a secret, beside
+  `RESEND_API_KEY`:
+
+  ```bash
+  npx wrangler secret put ALERT_EMAIL --env=""   # your email address
+  ```
+
+  Staging is not watched: its saves are practice, and it has no `GITHUB_TOKEN`.
+- **A sale meanwhile is safe.** A sold flag holds until the live build contains
+  the sale's stock commit, however long that takes ([`GITHUB_TOKEN`](#github_token--how-a-sale-marks-the-piece-sold)).
+  A sale also finds the size to lower by its name in the file as it is now, so
+  rows added or reordered by a save that is not live yet cannot make it lower
+  the wrong size (`src/lib/stock.ts`).
+
+What none of this does is undo her save. An automatic revert was considered
+and rejected (7 December): one failed run can cover several saves, a sale's
+stock commit among them; a commit made under her open editor is the
+"create a new branch" trap of F19; and a failure that is not the content — a
+test, the deploy, GitHub — would throw away a good edit. She fixes it with a
+normal save, or asks Claude to "undo my last change".
+
+A piece that still lists a deleted collection no longer stops a publish: it is
+shown in no collection, and the log notes it with ⚠ (VALIDATION.md, §3).
+Deleting a collection does not end a sale either — that is each piece's sale
+price.
 
 ### To switch the editor off
 

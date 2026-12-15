@@ -3,6 +3,7 @@ import catalog from '../src/generated/catalog.json' with { type: 'json' };
 import { soldKey } from '../src/lib/checkout.ts';
 import { readFile, writeFile, type RepoRef } from '../src/lib/github.ts';
 import { SHIPPING, REGIONS } from '../src/lib/shipping.ts';
+import { FLAG_KEPT_AFTER_COMMIT, soldFlag } from '../src/lib/sold-flag.ts';
 import { recordSale } from '../src/lib/stock.ts';
 import type { Env } from './env.ts';
 
@@ -16,16 +17,17 @@ import type { Env } from './env.ts';
  *   2. If a GitHub token is configured, lower its stock in the content file.
  *      That commit rebuilds the site, and the page then says "Sold" by itself.
  *
- * The KV flag bridges the gap between those two. Once the commit has landed,
- * the content is the truth again, so the flag is left to expire after a day —
- * which is what lets Samantha restock a piece later without anyone touching KV.
- * If there is no token, or the commit fails, the flag stays until she sets the
- * stock by hand, and the order email says so.
+ * The KV flag bridges the gap between those two. Once the commit exists, the
+ * flag names it, and checkout stops minding the flag as soon as the shop it
+ * serves is built from that commit or a newer one (src/lib/sold-flag.ts) —
+ * which is what lets Samantha restock a piece later without anyone touching
+ * KV. Until then it holds, however long publishing is held up. If there is no
+ * token, or the commit fails, the flag stays until she sets the stock by hand,
+ * and the order email says so.
  *
  * Workers have no synchronous Node crypto, so the signature check must use the
  * async verifier with a SubtleCrypto provider.
  */
-const FLAG_TTL_AFTER_COMMIT = 24 * 60 * 60;
 /** Stripe retries for up to three days; remember handled events a little longer. */
 const EVENT_MEMORY = 4 * 24 * 60 * 60;
 
@@ -91,27 +93,34 @@ export async function webhook(request: Request, env: Env): Promise<Response> {
       : null;
 
   const outcomes: Outcome[] = [];
+  const soldAt = new Date().toISOString();
   for (const line of lines) {
     const scarce = findScarce(line);
     if (!scarce) continue;
     const key = soldKey(line.slug, line.size);
 
-    await env.SOLD?.put(key, new Date().toISOString()).catch((e: unknown) => console.error('KV write failed', key, e));
+    await env.SOLD?.put(key, soldFlag({ soldAt })).catch((e: unknown) => console.error('KV write failed', key, e));
 
     if (!repo) { outcomes.push({ line, title: scarce.title, result: 'manual' }); continue; }
 
+    let recorded: { commit: string; committedAt: string };
     try {
       const path = `content/products/${line.slug}.mdoc`;
       const file = await readFile(repo, path);
-      const edit = recordSale(file.text, scarce.variantIndex, line.qty);
-      if (!edit) throw new Error('stock is not a number in the content file');
-      await writeFile(repo, path, edit.text, file.sha, `Sold: ${scarce.title} (stock ${edit.before} → ${edit.after})`);
-      await env.SOLD?.put(key, new Date().toISOString(), { expirationTtl: FLAG_TTL_AFTER_COMMIT });
+      const edit = recordSale(file.text, line.size, line.qty);
+      if (!edit) throw new Error('the size is not in the content file, or its stock is not a number');
+      recorded = await writeFile(repo, path, edit.text, file.sha, `Sold: ${scarce.title} (stock ${edit.before} → ${edit.after})`);
       outcomes.push({ line, title: scarce.title, result: 'committed', left: edit.after });
     } catch (err) {
       console.error('stock commit failed', line.slug, err);
       outcomes.push({ line, title: scarce.title, result: 'failed' });
+      continue;
     }
+
+    // Name the commit in the flag, so checkout can let go of it once that
+    // commit is live. Outside the commit's `try`: the commit has happened, and
+    // the order email must say so even if this write fails.
+    await keepFlag(env, key, soldFlag({ soldAt, ...recorded }));
   }
 
   await notifyOwner(env, session, lines, outcomes).catch((e) => console.error('order email failed', e));
@@ -120,13 +129,31 @@ export async function webhook(request: Request, env: Env): Promise<Response> {
   return new Response('ok', { status: 200 });
 }
 
+/**
+ * KV takes one write a second to a key, and this key was written a moment ago.
+ * If the write is refused, try once more after that second. If it still fails,
+ * the flag written at the sale stays. Without a commit in it, it always holds:
+ * the piece is safe, but if it is ever restocked the flag must be cleared by
+ * hand first (docs/DEPLOY.md, `GITHUB_TOKEN`). The log says which key.
+ */
+async function keepFlag(env: Env, key: string, value: string): Promise<void> {
+  for (const wait of [0, 1100]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      await env.SOLD?.put(key, value, { expirationTtl: FLAG_KEPT_AFTER_COMMIT });
+      return;
+    } catch (err) {
+      console.error('KV write failed', key, err);
+    }
+  }
+}
+
 /** Only pieces with a finite stock count can sell out. */
-function findScarce(line: Line): { title: string; variantIndex: number } | null {
+function findScarce(line: Line): { title: string } | null {
   const product = catalog.find((p) => p.slug === line.slug);
   if (!product) return null;
-  const variantIndex = product.sizing === 'variants' ? product.variants.findIndex((v) => v.size === line.size) : 0;
-  const variant = product.variants[variantIndex];
-  return variant && variant.stock != null ? { title: product.title, variantIndex } : null;
+  const variant = product.sizing === 'variants' ? product.variants.find((v) => v.size === line.size) : product.variants[0];
+  return variant && variant.stock != null ? { title: product.title } : null;
 }
 
 /**

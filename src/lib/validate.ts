@@ -50,21 +50,23 @@ export interface RawShipping {
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const isWholeNumber = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n);
 
-export function validatePieces(pieces: readonly RawPiece[], collectionSlugs: readonly string[]): string[] {
+const pieceName = (piece: RawPiece) => `"${piece.title || piece.slug}" (content/products/${piece.slug}.mdoc)`;
+
+/**
+ * What would stop the shop being published: anything that could charge the
+ * wrong amount, sell what is not there, or break a web address.
+ */
+export function validatePieces(pieces: readonly RawPiece[]): string[] {
   const problems: string[] = [];
-  const known = new Set(collectionSlugs);
 
   for (const piece of pieces) {
-    const name = `"${piece.title || piece.slug}" (content/products/${piece.slug}.mdoc)`;
+    const name = pieceName(piece);
     const say = (problem: string) => problems.push(`${name}: ${problem}`);
     const published = piece.status === 'published';
     const variants = piece.variants ?? [];
 
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(piece.slug)) {
       say('the file name becomes the web address, so it may only use lowercase letters, numbers and hyphens.');
-    }
-    for (const c of piece.collections ?? []) {
-      if (!known.has(c)) say(`it is in a collection called "${c}", which does not exist.`);
     }
 
     // A draft may be half-finished. Everything below is about what can be sold.
@@ -117,6 +119,26 @@ export function validatePieces(pieces: readonly RawPiece[], collectionSlugs: rea
     }
   }
   return problems;
+}
+
+/**
+ * What is worth fixing but publishes anyway. A piece that still lists a
+ * collection which has since been deleted is shown in no collection's page:
+ * exactly what deleting the collection meant. Every page that groups pieces
+ * looks them up by the collections that exist (src/pages/shop/[collection].astro),
+ * so the leftover name is never shown or followed.
+ */
+export function notePieces(pieces: readonly RawPiece[], collectionSlugs: readonly string[]): string[] {
+  const known = new Set(collectionSlugs);
+  return pieces.flatMap((piece) =>
+    (piece.collections ?? [])
+      .filter((c) => !known.has(c))
+      .map(
+        (c) =>
+          `${pieceName(piece)}: it still lists the collection "${c}", which no longer exists, so it is shown in no ` +
+          'collection. Remove that collection from the piece to clear this note.'
+      )
+  );
 }
 
 export function validateShipping(shipping: RawShipping): string[] {

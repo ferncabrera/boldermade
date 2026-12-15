@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validatePieces, validateShipping, type RawPiece, type RawShippingOption } from '../../src/lib/validate.ts';
+import { notePieces, validatePieces, validateShipping, type RawPiece, type RawShippingOption } from '../../src/lib/validate.ts';
 
 const piece = (over: Partial<RawPiece> = {}): RawPiece => ({
   slug: 'alien-ring',
@@ -11,7 +11,8 @@ const piece = (over: Partial<RawPiece> = {}): RawPiece => ({
   variants: [{ size: '', price: 28500, stock: '1' }],
   ...over,
 });
-const check = (over: Partial<RawPiece> = {}) => validatePieces([piece(over)], ['sale']);
+const check = (over: Partial<RawPiece> = {}) => validatePieces([piece(over)]);
+const notes = (over: Partial<RawPiece> = {}) => notePieces([piece(over)], ['sale']);
 
 describe('a correct piece', () => {
   it('passes', () => expect(check()).toEqual([]));
@@ -86,13 +87,36 @@ describe('the mistakes that break a page', () => {
     expect(check({ sizing: 'adjustable', sizeRange: '8-9.5' })).toEqual([]);
   });
 
-  it('refuses a collection that does not exist and a file name that is not an address', () => {
-    expect(check({ collections: ['summer'] })[0]).toContain('does not exist');
+  it('refuses a file name that is not an address', () => {
     expect(check({ slug: 'Alien Ring' })[0]).toContain('web address');
   });
 
   it('names the piece and its file', () => {
     expect(check({ variants: [] })[0]).toMatch(/^"alien ring" \(content\/products\/alien-ring\.mdoc\)/);
+  });
+});
+
+describe('a collection that no longer exists', () => {
+  // Deleting a collection while pieces still list it used to stop every
+  // publish (staging, 3 December). It cannot hurt a customer: the piece is
+  // simply in no collection. So it is a note, and the shop still publishes.
+  it('does not stop the publish', () => {
+    expect(check({ collections: ['summer'] })).toEqual([]);
+  });
+
+  it('is a note naming the piece, its file and the collection', () => {
+    const [note, ...rest] = notes({ collections: ['sale', 'summer'] });
+    expect(rest).toEqual([]);
+    expect(note).toMatch(/^"alien ring" \(content\/products\/alien-ring\.mdoc\): /);
+    expect(note).toContain('"summer", which no longer exists');
+  });
+
+  it('is not raised while every collection a piece lists exists', () => {
+    expect(notes({ collections: ['sale'] })).toEqual([]);
+  });
+
+  it('is raised for drafts too, so the leftover is fixed before it is published', () => {
+    expect(notePieces([piece({ status: 'draft', collections: ['gone'] })], [])).toHaveLength(1);
   });
 });
 

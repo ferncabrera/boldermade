@@ -11,8 +11,12 @@
  *   /api/keystatic/*     signing the editor in with GitHub
  *   GET /api/admin/overview   the shop's numbers, for whoever may edit it
  *   GET /api/admin/build      whether a preview shows the latest Save
+ *   GET /api/admin/publish    whether the shop shows the latest Save, and if not why
  *   /shop/preview/*      a piece's listing, draft or not, for the editor only
  *   /keystatic/*         the editor's page, whatever address under it is asked for
+ *
+ * And every ten minutes, on the live shop, it checks the shop is showing the
+ * newest save, and emails Fern when it has not for half an hour (watch.ts).
  *
  * Written against the plain Workers API — no framework — so there is nothing
  * to upgrade here but Stripe's SDK.
@@ -24,6 +28,8 @@ import { editorApi, editorPage } from './editor.ts';
 import type { Env } from './env.ts';
 import { isCrossSite, json } from './http.ts';
 import { buildStatus, previewPage } from './preview.ts';
+import { publishRoute } from './publish.ts';
+import { watchPublishing } from './watch.ts';
 import { webhook } from './webhook.ts';
 
 type Handler = (request: Request, env: Env) => Promise<Response>;
@@ -52,9 +58,11 @@ export default {
         ? overview
         : pathname === '/api/admin/build'
           ? buildStatus
-          : pathname.startsWith('/shop/preview/')
-            ? previewPage
-            : null;
+          : pathname === '/api/admin/publish'
+            ? publishRoute
+            : pathname.startsWith('/shop/preview/')
+              ? previewPage
+              : null;
     if (editorOnly) {
       try {
         return await editorOnly(request, env);
@@ -83,5 +91,14 @@ export default {
       console.error(`${pathname} failed`, err);
       return json({ error: 'Something went wrong. Please try again.' }, 500);
     }
+  },
+
+  /** The cron in wrangler.toml: is the shop showing the newest save? */
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
+    ctx.waitUntil(
+      watchPublishing(env)
+        .then((outcome) => console.log(`publish watch: ${outcome}`))
+        .catch((err: unknown) => console.error('publish watch failed', err))
+    );
   },
 };

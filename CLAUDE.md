@@ -41,7 +41,10 @@ Do not tidy one into the other — it only makes noise in the history.
 - **Stock** is the text `"unlimited"` (she can remake it) or a count in quotes:
   `"1"`, and `"0"` once sold. A paid order sets it to `"0"` automatically.
 - **A sale** is a `salePrice` (cents) lower than `price`. To end it, delete the
-  `salePrice` line. There is no on/off flag.
+  `salePrice` line. There is no on/off flag. A collection only groups pieces on
+  a page: deleting one ends no sale. Take it off its pieces first; a piece
+  still listing a deleted collection is a ⚠ note in `build:catalog`, not an
+  error, and is shown in no collection.
 - **Sizing** is one of `fixed` (one row; `fixedSize` holds the size, blank for
   a pendant), `any` (one row; the customer picks a size), `variants` (one row
   per size, each with its own `size` and `price`), `adjustable` (one row;
@@ -96,7 +99,8 @@ npm run test:e2e        # full build + browser tests; run after any code change
 
 `build:catalog` must pass before you say a content change is ready. If it
 reports a problem, fix the content — do not loosen the rule in
-`src/lib/validate.ts` to get past it without Fern.
+`src/lib/validate.ts` to get past it without Fern. A ⚠ note does not stop a
+publish; fix it anyway.
 
 ## Publishing
 
@@ -104,7 +108,9 @@ reports a problem, fix the content — do not loosen the rule in
 and deployed by `.github/workflows/publish.yml` in about three minutes. Work on
 a branch cut from the latest `main`, open a pull request to `main`, wait for its
 check to pass, then merge when the person you are working with says to publish.
-Tell Samantha it takes a few minutes to appear.
+Tell Samantha it takes a few minutes to appear. If a publish fails, nothing is
+deployed; the editor's publish bar tells her why, and Fern is emailed if saves
+wait half an hour (`docs/DEPLOY.md`, "When a save does not publish").
 
 `staging` is a second branch, published the same way to staging.boldermade.ca:
 a private copy of the shop for trying a change before it is live. With

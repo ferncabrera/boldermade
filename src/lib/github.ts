@@ -33,11 +33,20 @@ export async function readFile(ref: RepoRef, path: string): Promise<{ text: stri
   return { text: fromBase64(body.content), sha: body.sha };
 }
 
-export async function writeFile(ref: RepoRef, path: string, text: string, sha: string, message: string): Promise<void> {
+/** Commits the file, and says which commit that was and when GitHub made it. */
+export async function writeFile(
+  ref: RepoRef,
+  path: string,
+  text: string,
+  sha: string,
+  message: string
+): Promise<{ commit: string; committedAt: string }> {
   const res = await fetch(api(ref, path), {
     method: 'PUT',
     headers: { ...headers(ref), 'content-type': 'application/json' },
     body: JSON.stringify({ message, content: toBase64(text), sha, branch: ref.branch }),
   });
   if (!res.ok) throw new Error(`GitHub write ${path}: ${res.status} ${await res.text()}`);
+  const body = (await res.json().catch(() => ({}))) as { commit?: { sha?: string; committer?: { date?: string } } };
+  return { commit: body.commit?.sha ?? '', committedAt: body.commit?.committer?.date ?? '' };
 }

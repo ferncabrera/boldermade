@@ -1,9 +1,11 @@
 import Stripe from 'stripe';
 import catalog from '../src/generated/catalog.json' with { type: 'json' };
 import site from '../src/generated/site.json' with { type: 'json' };
+import build from '../src/generated/build.json' with { type: 'json' };
 import type { CatalogEntry } from '../src/lib/catalog.ts';
 import { planCheckout, soldKey } from '../src/lib/checkout.ts';
 import { orderSummary } from '../src/lib/order.ts';
+import { soldFlagHolds } from '../src/lib/sold-flag.ts';
 import { SHIPPING } from '../src/lib/shipping.ts';
 import type { Env } from './env.ts';
 import { json } from './http.ts';
@@ -38,8 +40,9 @@ export async function checkout(request: Request, env: Env): Promise<Response> {
   if (!plan.ok) return json({ error: plan.error }, plan.status);
 
   // Sold since the site was last built? Best-effort: KV is eventually consistent.
+  // A flag holds until this build includes the sale's stock commit (src/lib/sold-flag.ts).
   for (const line of plan.lines.filter((l) => l.scarce)) {
-    if (await env.SOLD?.get(soldKey(line.slug, line.size))) {
+    if (soldFlagHolds(await env.SOLD?.get(soldKey(line.slug, line.size)), build)) {
       return json({ error: `${line.title} has just sold.` }, 409);
     }
   }

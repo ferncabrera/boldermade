@@ -134,6 +134,18 @@ git checkout content/
 The same check runs before every build and publish, so that mistake cannot
 reach the shop whoever makes it.
 
+Some things are worth fixing but cannot hurt a customer, and are **notes**,
+not problems: printed with ⚠, and published anyway. Today there is one: a
+piece that still lists a collection which has been deleted (it is then shown in
+no collection). Try it: change alien ring's `collections:` to `- gone`, run
+`npm run build:catalog` — `⚠ 1 note — published anyway` — and `git checkout
+content/`. Everything that could charge the wrong amount, sell what is not
+there, or break a web address stays a problem.
+
+On GitHub the check also leaves its problems on the run as one annotation
+titled *Content problem*, which is where the editor's publish bar reads them
+(DEPLOY.md, *When a save does not publish*).
+
 **By asking Claude** — Samantha's second route. [EDITING.md](EDITING.md) is her
 guide and `CLAUDE.md` is what the session reads. This has not been tried with
 her yet.

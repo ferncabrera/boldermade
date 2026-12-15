@@ -106,7 +106,10 @@ request time, and the originals are removed from `dist/` after the build.
 `index.ts` routes; `checkout.ts`, `webhook.ts` and `contact.ts` are the shop;
 `editor.ts` is the editor's sign-in; `admin.ts`, `cloudflare.ts` and
 `google.ts` are the numbers on the editor's overview page; `preview.ts` decides
-who is served a piece's preview. Wrangler bundles it; Astro never sees it.
+who is served a piece's preview; `publish.ts` answers the editor's publish bar
+("is the shop showing my latest save, and if not why?"); `watch.ts` is the
+ten-minute cron that emails Fern when it has not for half an hour (DEPLOY.md,
+*When a save does not publish*). Wrangler bundles it; Astro never sees it.
 `wrangler.toml` sends only `/api/*`, `/keystatic/*` and `/shop/preview/*` to it
 (`run_worker_first`), so serving a shop page runs no code.
 
@@ -115,8 +118,10 @@ live page and by the editor's preview. Change how a listing looks there.
 
 **Money and stock rules are pure functions with tests.**
 `src/lib/checkout.ts` turns a cart into Stripe parameters; `src/lib/stock.ts`
-records a sale in a content file. The Worker's handlers only do the parts that
-need the network.
+records a sale in a content file, finding the size by name; `src/lib/sold-flag.ts`
+decides when checkout stops minding a sale's KV flag (when the live build has
+its stock commit). The Worker's handlers only do the parts that need the
+network.
 
 **Styling** is plain CSS: tokens in `src/styles/tokens.css`, shared pieces in
 `global.css`, `forms.css` and `content.css`, and component styles scoped inside
@@ -155,11 +160,13 @@ with a redirect — invisibly in `npm run dev`. The browser tests catch it.
 it reads `src/generated/*.json`, written by `npm run build:catalog` (which runs
 automatically before `dev`, `build` and after `npm install`). After changing a
 price in the local editor, restart `npm run dev` for checkout to see it. The
-pages themselves update at once.
+pages themselves update at once. `build.json` among them is the commit the
+build is of, and on a publish run the branch: checkout's sold flags and the
+publish bar both depend on it being the commit that was checked out.
 
 **`worker/` may not import `src/lib/catalog.ts`, `content.ts` or `assets.ts`.**
 They need a filesystem or Vite. It imports `src/generated/*.json` and the pure
-modules (`checkout.ts`, `stock.ts`, `github.ts`) only. A wrong import can
+modules (`checkout.ts`, `stock.ts`, `github.ts`, `sold-flag.ts`, …) only. A wrong import can
 bundle cleanly and fail only when the endpoint is called — which is why the
 browser tests call every endpoint on the real runtime.
 
