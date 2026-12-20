@@ -54,7 +54,7 @@ four:
 1. **The site is tiny.** 5 pages and 13 products (11 public). Indexed surface ~15 URLs.
 2. **The site is young.** Evidence (§2.3) puts its creation at **2025-07-01** —
    roughly 14 months old — so accumulated SEO equity is modest.
-3. **No email on the domain.** Samantha uses a personal Gmail, which removes the
+3. **No email on the domain.** The shop's address is a Gmail one, which removes the
    single most common catastrophic failure mode in a domain migration.
 4. **No blog, no newsletter, no customer accounts.** Nothing stateful to port
    beyond products and order history.

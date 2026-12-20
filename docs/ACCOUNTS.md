@@ -81,7 +81,7 @@ That is everything local validation needs.
    and identity verification. Stripe may ask for documents. Nothing can be
    charged in live mode until this clears, so it is the long pole — start early.
 7. Settings → Business → **Public details**: business name `bolder`, support
-   email `boldermade@gmail.com`, website `https://www.boldermade.ca`.
+   email: the shop's contact address (the one in the editor's *Site details*), website `https://www.boldermade.ca`.
    **Statement descriptor**: what appears on a customer's card statement —
    `BOLDER` or `BOLDERMADE` (5–22 characters).
 8. Settings → Business → **Customer emails**: turn on **Successful payments**.
