@@ -672,8 +672,16 @@ Things to know:
 
 - **Photos stay in the repository as uploaded.** Every build shrinks its own
   copy and the site never serves an original, but the original — location
-  data included, if her phone records it — is in this repository. The
-  repository is private; keep it that way.
+  data included, if her phone records it — is in this repository, and the
+  repository is **public** (since 15 December 2026, so that publishing runs
+  free). So her phone's camera must not record location: a photo that has it
+  is public the moment she saves, and stays in history. None of the 88 photo
+  versions committed before that date had a location.
+- **Commits are public too, with the author's email.** Each Save is a commit
+  in her name. In her GitHub settings (*Emails*), *Keep my email addresses
+  private* makes those commits carry a GitHub `noreply` address instead of
+  hers; the same goes for anyone committing from their own machine, whose
+  `git config user.email` should then be that `noreply` address.
 - **"Create a new branch to save changes" — the one trap.** If a commit by
   anyone else touches the piece she has open, her next save of it is refused
   with *"This entry has been updated since it was opened. Create a new branch
