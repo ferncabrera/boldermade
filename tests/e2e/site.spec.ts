@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import { catalog, redirects, sitemapPaths } from './fixtures.ts';
+import { catalog, redirects, sitemapEntries, sitemapPaths } from './fixtures.ts';
 
 /**
  * The analytics scripts a production build loads. The test browser is kept
@@ -59,6 +60,12 @@ test.describe('the notice bar', () => {
   });
 });
 
+/** Everything a page tells search engines about itself, by type. */
+const structuredData = (html: string) =>
+  Object.fromEntries(
+    [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]!)).map((b) => [b['@type'], b])
+  );
+
 test.describe('search engines', () => {
   test('robots.txt allows the shop and points at the sitemap', async ({ request }) => {
     const body = await (await request.get('/robots.txt')).text();
@@ -85,6 +92,40 @@ test.describe('search engines', () => {
       const cheapest = Math.min(...piece.variants.map((v) => v.price)) / 100;
       expect(prices, `${path} price`).toContain(cheapest);
       expect(JSON.stringify(offers)).toContain('CAD');
+    }
+  });
+
+  test('the home page names the shop’s logo and its own pages elsewhere', async ({ page, request }) => {
+    await page.goto('/');
+    const shop = structuredData(await page.content()).Organization;
+
+    // Google wants a logo of at least 112 × 112. A PNG says its width at byte 16.
+    const logo = await (await request.get(new URL(shop.logo).pathname)).body();
+    expect(logo.readUInt32BE(16)).toBeGreaterThanOrEqual(112);
+
+    const footer = page.locator('footer a[rel~="me"]');
+    expect(shop.sameAs ?? []).toEqual(await footer.evaluateAll((links) => links.map((a) => a.getAttribute('href'))));
+  });
+
+  test('the sitemap lists every photo of every piece, and each one loads', async ({ request }) => {
+    for (const { path, photos } of sitemapEntries().filter((e) => e.path.startsWith('/shop/p/'))) {
+      const { Product } = structuredData(await (await request.get(path)).text());
+      expect(photos.length, `${path} photos`).toBe(new Set(Product.image).size); // the same photo added twice is one file
+    }
+    for (const photo of sitemapEntries().flatMap((e) => e.photos)) {
+      expect((await request.get(photo)).headers()['content-type'], photo).toMatch(/^image\//);
+    }
+  });
+
+  test('the sitemap dates each page by a real change, not by the build', () => {
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+    // A publish always has the history (publish.yml). A quick local clone may not.
+    test.skip(!process.env.CI && git('rev-parse', '--is-shallow-repository') === 'true', 'this clone has no history');
+
+    const changes = new Set(git('log', '--first-parent', '--format=%cI').split('\n').map((d) => new Date(d).toISOString()));
+    for (const { path, lastmod } of sitemapEntries()) {
+      expect(lastmod, `${path} has no date: its files are not named in src/integrations/sitemap-entry.ts, or this checkout has no history`).toBeTruthy();
+      expect(changes.has(lastmod!), `${path} is dated ${lastmod}, when nothing changed`).toBe(true);
     }
   });
 

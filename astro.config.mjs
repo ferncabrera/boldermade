@@ -5,6 +5,7 @@ import react from '@astrojs/react';
 import { cloudflareOutput } from './src/integrations/cloudflare-output.ts';
 import { devApi } from './src/integrations/dev-api.ts';
 import { iconsIntegration } from './src/integrations/icons.ts';
+import { sitemapEntry } from './src/integrations/sitemap-entry.ts';
 
 export const SITE = 'https://www.boldermade.ca';
 
@@ -32,7 +33,7 @@ export default defineConfig({
     sitemap({
       filter: (page) =>
         !page.includes('/cart') && !page.includes('/checkout/') && !page.includes('/keystatic') && !page.includes('/shop/preview/'),
-      serialize: (item) => ({ ...item, lastmod: item.lastmod ?? new Date().toISOString() }),
+      serialize: sitemapEntry,
     }),
     react(),
     devApi(),

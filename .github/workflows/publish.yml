@@ -55,7 +55,11 @@ jobs:
           echo "::error::The staging branch is never merged into main. Open the pull request from the branch that holds the change (docs/DEPLOY.md, Staging)."
           exit 1
 
+      # The whole history, not only the newest commit: the sitemap dates each
+      # page by the last commit that changed it (src/integrations/sitemap-entry.ts).
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:

@@ -12,6 +12,13 @@ export const BRAND_TAGLINE = 'handmade statement rings';
 export const LOCALITY = 'Toronto';
 export const COUNTRY = 'CA';
 
+/**
+ * "bolder" is an ordinary word. These can only mean this shop: its name on
+ * Instagram and TikTok, and its address.
+ */
+const HANDLE = 'boldermade';
+const DOMAIN = 'boldermade.ca';
+
 export interface SeoInput {
   title: string;
   description: string;
@@ -62,9 +69,18 @@ export function canonical(path: string): string {
   return p === '/' ? `${SITE_URL}/` : `${SITE_URL}${p.replace(/\/$/, '')}`;
 }
 
+/**
+ * The home page's own Search title, or the shop's usual line when that box is
+ * empty. People find this page by the shop's name, so the name is always in it.
+ */
+function homeTitle(written: string): string {
+  const own = written.trim();
+  if (!own) return `${SITE_NAME} — ${BRAND_TAGLINE}`;
+  return own.toLowerCase().includes(SITE_NAME) ? own : `${own} — ${SITE_NAME}`;
+}
+
 export function buildSeo(input: SeoInput, fallbackImage?: { url: string; alt: string }): SeoTags {
-  const title =
-    input.path === '/' ? `${SITE_NAME} — ${BRAND_TAGLINE}` : `${input.title} — ${SITE_NAME}`;
+  const title = input.path === '/' ? homeTitle(input.title) : `${input.title} — ${SITE_NAME}`;
   return {
     title,
     description: describe(input.description),
@@ -80,12 +96,17 @@ export function buildSeo(input: SeoInput, fallbackImage?: { url: string; alt: st
    JSON-LD
 --------------------------------------------------------------------------- */
 
-export function organizationLd() {
+/** `profiles` are the shop's own pages elsewhere: Instagram, TikTok. */
+export function organizationLd(profiles: string[]) {
+  const sameAs = profiles.filter(Boolean);
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: SITE_NAME,
-    url: SITE_URL,
+    alternateName: HANDLE,
+    url: canonical('/'),
+    logo: canonical('/logo.png'), // cut from the logo in the editor: src/integrations/icons.ts
+    ...(sameAs.length ? { sameAs } : {}),
     description: FALLBACK_DESCRIPTION,
     address: { '@type': 'PostalAddress', addressLocality: LOCALITY, addressCountry: COUNTRY },
   };
@@ -96,7 +117,8 @@ export function websiteLd() {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: SITE_NAME,
-    url: SITE_URL,
+    alternateName: [HANDLE, DOMAIN],
+    url: canonical('/'),
   };
 }
 

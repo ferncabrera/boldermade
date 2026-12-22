@@ -50,10 +50,14 @@ export const dollars = (cents: number) =>
     .format(cents / 100)
     .replace(/[.,]00$/, '');
 
-export const sitemapPaths = (): string[] =>
-  [...readFileSync(join(process.cwd(), 'dist/sitemap-0.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map(
-    (m) => new URL(m[1]!).pathname
-  );
+export interface SitemapEntry { path: string; photos: string[]; lastmod: string | undefined }
+export const sitemapEntries = (): SitemapEntry[] =>
+  [...readFileSync(join(process.cwd(), 'dist/sitemap-0.xml'), 'utf8').matchAll(/<url>(.*?)<\/url>/gs)].map(([, entry]) => ({
+    path: new URL(/<loc>([^<]+)/.exec(entry!)![1]!).pathname,
+    photos: [...entry!.matchAll(/<image:loc>([^<]+)/g)].map((m) => new URL(m[1]!).pathname),
+    lastmod: /<lastmod>([^<]+)/.exec(entry!)?.[1],
+  }));
+export const sitemapPaths = (): string[] => sitemapEntries().map((e) => e.path);
 
 export const redirects = (): { from: string; to: string }[] =>
   readFileSync(join(process.cwd(), 'dist/_redirects'), 'utf8')

@@ -5,13 +5,16 @@ import sharp from 'sharp';
 import { parse } from 'yaml';
 
 /**
- * Browser-tab and home-screen icons, cut from the logo in the editor.
+ * Browser-tab and home-screen icons, and the logo Google is given, all cut from
+ * the logo in the editor.
  *
- * Runs when Astro starts (dev and build), and writes three files into public/:
+ * Runs when Astro starts (dev and build), and writes four files into public/:
  *
  *   favicon.ico            48px — what browsers and crawlers ask for unprompted
  *   favicon.png            96px — Google wants a multiple of 48
  *   apple-touch-icon.png  180px — on the page background; iOS turns transparency black
+ *   logo.png             512px — named in the shop's structured data (src/lib/seo.ts);
+ *                                no page loads it
  *
  * They are derived files, so they are git-ignored: change the logo in Keystatic
  * and the icons follow on the next build. With no logo, the "b" mark in
@@ -37,6 +40,7 @@ export function iconsIntegration(): AstroIntegration {
         mkdirSync(out, { recursive: true }); // nothing else lives there, so git does not keep it
         writeFileSync(join(out, 'favicon.png'), await square(96).png().toBuffer());
         writeFileSync(join(out, 'favicon.ico'), ico(await square(48).png().toBuffer(), 48));
+        writeFileSync(join(out, 'logo.png'), await square(512).png().toBuffer());
         // Resize first, then lay the result on the page colour, so the logo's
         // own transparent corners are filled as well as the padding.
         writeFileSync(

@@ -138,7 +138,9 @@ field keep working if you give it a default.
 
 **A page** — a new `.astro` file under `src/pages/` using `PageLayout`. If it
 has editable copy, add a singleton for it. Add a footer or header link in the
-component, and it joins the sitemap by itself.
+component. It joins the sitemap by itself, photos included; name the content
+file it is made from in `src/integrations/sitemap-entry.ts`, so that the sitemap
+can say when it last changed.
 
 **A shipping zone** — no code. `content/settings/shipping.yaml`, or Shop →
 Shipping rates in the local editor.
